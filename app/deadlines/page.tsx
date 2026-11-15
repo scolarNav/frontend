@@ -7,8 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Opportunity, SavedOpportunity } from "@/lib/types";
 import { Alert, EmptyState } from "@/components/ui/States";
-import { CalendarDays } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { opportunityPath } from "@/lib/paths";
 
@@ -22,28 +21,6 @@ const ALL_STATUSES: SavedOpportunity["status"][] = [
   "interested", "in_progress", "submitted", "awarded", "rejected", "withdrawn",
 ];
 
-function urgencyClass(days: number | null): string {
-  if (days === null) return "text-slate";
-  if (days < 0) return "text-slate line-through";
-  if (days <= 7) return "font-semibold text-danger";
-  if (days <= 30) return "font-semibold text-warn";
-  return "text-ink-soft";
-}
-
-function urgencyBadge(days: number): string {
-  if (days <= 7) return "badge-danger";
-  if (days <= 30) return "badge-warn";
-  return "";
-}
-
-function urgencyLabel(days: number | null): string {
-  if (days === null) return "No deadline";
-  if (days < 0) return "Closed";
-  if (days === 0) return "Due today";
-  if (days === 1) return "Due tomorrow";
-  return `${days} days left`;
-}
-
 const STATUS_LABELS: Record<string, string> = {
   interested: "Interested",
   in_progress: "In progress",
@@ -52,6 +29,17 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: "Rejected",
   withdrawn: "Withdrawn",
 };
+
+/** Urgency is words first (the badge text), colour second. */
+function urgency(days: number | null): { label: string; badge: string } | null {
+  if (days === null || days < 0) return null;
+  const label = days === 0 ? "Due today" : days === 1 ? "Due tomorrow" : `${days} days left`;
+  return { label, badge: days <= 7 ? "badge-danger" : days <= 30 ? "badge-warn" : "" };
+}
+
+const OUTLINE_BTN =
+  "inline-flex min-h-touch items-center justify-center rounded-xl px-5 text-sm font-semibold text-ink ring-1 ring-inset ring-ink transition-colors hover:bg-lilac";
+const PILL = "inline-flex min-h-touch items-center rounded-xl bg-rule px-4 text-sm text-ink transition-colors hover:bg-rule-strong";
 
 export default function DeadlinesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -109,6 +97,7 @@ export default function DeadlinesPage() {
 
   async function updateStatus(opportunityId: string, status: SavedOpportunity["status"]) {
     setUpdatingId(opportunityId);
+    setError(null);
     try {
       await api.patch(`/opportunities/${opportunityId}/save`, { status });
       setEntries((prev) =>
@@ -118,8 +107,8 @@ export default function DeadlinesPage() {
             : e
         )
       );
-    } catch {
-      // silently ignore — UI will revert on next load
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't update that status. Please try again.");
     } finally {
       setUpdatingId(null);
     }
@@ -135,38 +124,33 @@ export default function DeadlinesPage() {
   const noDeadline = entries.filter((e) => e.daysUntil === null && e.saved.status !== "submitted");
 
   return (
-    <div className="page-narrow">
-      <PageHeader
-        eyebrow="Your calendar"
-        title="Deadlines"
-        description="Every deadline for every opportunity you are tracking, sorted by urgency."
-      />
+    <div className="min-h-screen bg-lilac px-4 py-10 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-4xl">
+        <header className="font-hero">
+          <p className="text-base text-ink-soft">Your calendar</p>
+          <h1 className="mt-1 text-5xl font-bold leading-none tracking-tight text-ink sm:text-7xl">Deadlines</h1>
+          <p className="mt-4 text-sm text-ink-soft sm:text-base">Every deadline for every opportunity you are tracking, sorted by urgency.</p>
+        </header>
 
-      {error && <Alert variant="danger" className="mb-6">{error}</Alert>}
+        {error && <Alert variant="danger" className="mt-6">{error}</Alert>}
 
-      {entries.length === 0 ? (
-        <EmptyState
-          icon={CalendarDays}
-          title="No deadlines to track yet"
-          description="Save an opportunity and its deadline will show up here."
-          action={<Link href="/" className="btn-primary">Browse opportunities</Link>}
-        />
-      ) : (
-        <div className="space-y-10">
-          {upcoming.length > 0 && (
-            <Section title="Upcoming" entries={upcoming} showUrgency onUpdateStatus={updateStatus} updatingId={updatingId} />
-          )}
-          {submitted.length > 0 && (
-            <Section title="Submitted" entries={submitted} onUpdateStatus={updateStatus} updatingId={updatingId} />
-          )}
-          {closed.length > 0 && (
-            <Section title="Closed" entries={closed} onUpdateStatus={updateStatus} updatingId={updatingId} />
-          )}
-          {noDeadline.length > 0 && (
-            <Section title="No deadline listed" entries={noDeadline} onUpdateStatus={updateStatus} updatingId={updatingId} />
-          )}
-        </div>
-      )}
+        {entries.length === 0 ? (
+          <EmptyState
+            className="mt-10 bg-white"
+            icon={CalendarDays}
+            title="No deadlines to track yet"
+            description="Save an opportunity and its deadline will show up here."
+            action={<Link href="/discover" className="btn-brand">Browse opportunities</Link>}
+          />
+        ) : (
+          <div className="mt-10 space-y-12">
+            {upcoming.length > 0 && <Section title="Upcoming" entries={upcoming} showUrgency onUpdateStatus={updateStatus} updatingId={updatingId} />}
+            {submitted.length > 0 && <Section title="Submitted" entries={submitted} onUpdateStatus={updateStatus} updatingId={updatingId} />}
+            {closed.length > 0 && <Section title="Closed" entries={closed} onUpdateStatus={updateStatus} updatingId={updatingId} />}
+            {noDeadline.length > 0 && <Section title="No deadline listed" entries={noDeadline} onUpdateStatus={updateStatus} updatingId={updatingId} />}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -186,58 +170,77 @@ function Section({
 }) {
   return (
     <section aria-label={title}>
-      <h2 className="h3 mb-4">
+      <h2 className="mb-4 font-hero text-lg font-bold text-ink">
         {title} <span className="text-base font-normal text-slate">({entries.length})</span>
       </h2>
-      <ul className="space-y-3">
-        {entries.map(({ saved, opportunity, daysUntil }) => (
-          <li key={saved.opportunity} className="card card-pad">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <div className="min-w-0 flex-1">
-                <Link href={opportunityPath(opportunity)} className="font-display text-lg text-ink transition-colors hover:text-forest">
+      <ul className="space-y-6">
+        {entries.map(({ saved, opportunity, daysUntil }) => {
+          const busy = updatingId === saved.opportunity;
+          const u = showUrgency ? urgency(daysUntil) : null;
+          const isSubmitted = saved.status === "submitted";
+          return (
+            <li key={saved.opportunity} className="rounded-3xl bg-white p-6 sm:px-10 sm:py-8">
+              {/* Title and the two tools */}
+              <div className="flex flex-col gap-4 border-b border-rule-strong pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <Link href={opportunityPath(opportunity)} className="min-w-0 font-hero text-lg font-bold leading-snug text-ink transition-colors hover:text-plum hover:underline sm:max-w-md">
                   {opportunity.title}
                 </Link>
-                <p className="mt-0.5 text-sm text-slate">{opportunity.provider} · {opportunity.country}</p>
-                {opportunity.deadline && (
-                  <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                    <span className={urgencyClass(daysUntil)}>
-                      {new Date(opportunity.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                    </span>
-                    {showUrgency && daysUntil !== null && daysUntil >= 0 && (
-                      <span className={`badge ${urgencyBadge(daysUntil)}`}>{urgencyLabel(daysUntil)}</span>
-                    )}
-                  </p>
+                <div className="flex shrink-0 gap-3">
+                  <Link href={`/applications/${saved.opportunity}`} className={OUTLINE_BTN}>Coaching</Link>
+                  <Link href={`/interview?opportunity=${saved.opportunity}`} className={OUTLINE_BTN}>Practice</Link>
+                </div>
+              </div>
+
+              <p className="mt-5 text-base text-ink">
+                {[opportunity.provider, opportunity.country].filter(Boolean).join(" · ")}
+              </p>
+              {opportunity.deadline && (
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+                  <span className={daysUntil !== null && daysUntil < 0 ? "line-through" : ""}>
+                    {daysUntil !== null && daysUntil < 0 ? "Closed" : "Closes"}{" "}
+                    {new Date(opportunity.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                  {u && <span className={`badge ${u.badge}`}>{u.label}</span>}
+                </p>
+              )}
+
+              {/* Status, and a one-tap "submitted" */}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <div className="relative">
+                  <label className="sr-only" htmlFor={`dl-status-${saved.opportunity}`}>Status of {opportunity.title}</label>
+                  <select
+                    id={`dl-status-${saved.opportunity}`}
+                    value={saved.status}
+                    disabled={busy}
+                    onChange={(e) => onUpdateStatus(saved.opportunity, e.target.value as SavedOpportunity["status"])}
+                    className={`${PILL} appearance-none pr-10 disabled:opacity-60`}
+                  >
+                    {ALL_STATUSES.map((s) => (
+                      <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink" aria-hidden="true" />
+                </div>
+                {isSubmitted ? (
+                  <span className="inline-flex min-h-touch items-center gap-1.5 rounded-xl bg-ok-soft px-4 text-sm font-semibold text-ok">
+                    <Check size={16} aria-hidden="true" />
+                    Submitted
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateStatus(saved.opportunity, "submitted")}
+                    disabled={busy}
+                    aria-busy={busy}
+                    className="btn-brand"
+                  >
+                    {busy ? "Saving" : "Mark as submitted"}
+                  </button>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Link href={`/applications/${saved.opportunity}`} className="btn-secondary btn-sm">Coaching</Link>
-                <Link href={`/interview?opportunity=${saved.opportunity}`} className="btn-ghost btn-sm">Practice</Link>
-              </div>
-            </div>
-
-            <div className="mt-4 border-t border-rule pt-4" role="group" aria-label={`Status of ${opportunity.title}`}>
-              <div className="flex flex-wrap gap-2">
-                {ALL_STATUSES.map((s) => {
-                  const active = saved.status === s;
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={updatingId === saved.opportunity}
-                      onClick={() => onUpdateStatus(saved.opportunity, s)}
-                      aria-pressed={active}
-                      className={`inline-flex min-h-touch items-center rounded-full px-3.5 text-sm font-medium transition-colors disabled:opacity-60 ${
-                        active ? "bg-navy text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-surface-2"
-                      }`}
-                    >
-                      {STATUS_LABELS[s]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

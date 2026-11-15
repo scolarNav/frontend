@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/terms",
 });
 
-const LAST_UPDATED = "4 September 2026";
+const LAST_UPDATED = "10 November 2026";
 
 export default function TermsPage() {
   return (
@@ -58,27 +58,31 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="h3 mb-3">4. Free and Pro Plans</h2>
+          <h2 className="h3 mb-3">4. Free and Paid Plans</h2>
           <p>
-            ScolarNav offers a free tier and a Pro subscription. Free features are available indefinitely with
-            no credit card required. Pro features are unlocked upon payment of the applicable subscription
-            fee (monthly or annual).
+            ScolarNav offers a free tier and three monthly paid plans: Single (one scholarship at a time), Plus and
+            Max. Free features are available
+            indefinitely with no credit card required. Each paid plan includes the features and limits shown on the
+            pricing page, including the number of scholarships you can work on at a time, a Mentor message allowance
+            and fair use of AI features.
           </p>
           <p className="mt-3">
-            Pro subscriptions include a 7-day free trial. After the trial, your chosen billing cycle begins
-            automatically. You may cancel at any time before the trial ends to avoid charges. Cancellation
-            takes effect at the end of the current billing period, you retain Pro access until then.
+            Paid plans renew automatically at the end of each monthly billing period. You may cancel at any time.
+            Cancellation takes effect at the end of the current billing period, and you keep your plan until then.
+            Moving to a higher plan takes effect immediately; moving to a lower one takes effect at the end of the
+            current billing period.
           </p>
           <p className="mt-3">
-            Prices are listed in USD. Users in supported African countries are billed in local currency via
-            Paystack. We reserve the right to adjust pricing with 30 days' notice.
+            Prices are listed and billed in Nigerian naira through Paystack. If you pay with a card issued outside
+            Nigeria, your bank converts the amount and may charge its own fees. We reserve the right to adjust pricing
+            with 30 days' notice.
           </p>
         </section>
 
         <section>
           <h2 className="h3 mb-3">5. Refunds</h2>
           <p>
-            Because the 7-day trial lets you evaluate the platform before any charge, we do not offer
+            Because the free tier lets you evaluate the platform before any charge, we do not offer
             refunds for subscription fees already paid. If you believe you were charged in error, contact us
             at{" "}
             <a href="mailto:mail@ScolarNav.com" className="text-forest hover:underline">
@@ -151,8 +155,7 @@ export default function TermsPage() {
         <section>
           <h2 className="h3 mb-3">10. Third-Party Services</h2>
           <p>
-            ScolarNav integrates with third-party services including Stripe (payment processing), Paystack
-            (payment processing for African users), Google (authentication), and Anthropic (AI). Your use
+            ScolarNav integrates with third-party services including Paystack (payment processing), Google (authentication), and Anthropic (AI). Your use
             of these services is subject to their respective terms and privacy policies. We are not
             responsible for the practices of these third parties.
           </p>

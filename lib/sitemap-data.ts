@@ -12,7 +12,7 @@ export interface SitemapEntry {
   lastModified?: Date;
 }
 
-export const STATIC_PUBLIC_PATHS = ["/", "/countries", ...(SHOW_GRANTS ? ["/grants"] : []), "/pricing", "/wins", "/coaches", "/privacy", "/terms"];
+export const STATIC_PUBLIC_PATHS = ["/", "/discover", "/countries", ...(SHOW_GRANTS ? ["/grants"] : []), "/pricing", "/wins", "/coaches", "/coaches/become", "/privacy", "/terms"];
 
 async function totals() {
   // Tolerate an API outage here so a build/start without the API still succeeds; chunks are re-listed live by /sitemap.xml.

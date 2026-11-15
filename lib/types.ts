@@ -44,9 +44,10 @@ export interface SavedOpportunity {
 }
 
 export interface Subscription {
-  plan: "free" | "pro";
+  /** "pro" is the old name for Plus. Use user.entitlements for what the person can do. */
+  plan: "free" | "pro" | "single" | "plus" | "max";
   status: "active" | "past_due" | "canceled" | "trialing";
-  gateway?: "stripe" | "paystack";
+  gateway?: "stripe" | "paystack" | "manual";
   currentPeriodEnd?: string;
   trialStartedAt?: string;
   cancelAtPeriodEnd?: boolean;
@@ -131,10 +132,25 @@ export interface User {
   coachingUsed: number;
   isAdmin: boolean;
   isCoach?: boolean;
+  /** Latest coach application: "pending" while under review. */
+  coachStatus?: "pending" | "approved" | "rejected" | null;
+  /** Newly approved coach who has not opened the portal yet: send them there once. */
+  coachWelcomePending?: boolean;
+  /** Plan, limits and usage this period, computed by the API. */
+  entitlements?: Entitlements;
   profile?: UserProfile;
   readinessCache?: ReadinessScore;
   roadmapCache?: Roadmap;
   referralCode?: string;
+  /** Weekly roadmap email and roadmap-in-calendar switches; missing means on. */
+  notificationPrefs?: {
+    weeklyRoadmapEmail?: boolean;
+    roadmapInCalendar?: boolean;
+    weeklyDigest?: boolean;
+    deadlineReminders?: boolean;
+    planReminders?: boolean;
+    reopenedAlerts?: boolean;
+  };
 }
 
 export interface ReferralStats {
@@ -207,6 +223,9 @@ export interface Opportunity {
   degreeLevel: DegreeLevel;
   deadline?: string;
   applicationOpens?: string;
+  /** Official milestones for the current cycle (e.g. document release, admission window). */
+  keyDates?: { label: string; date: string; endDate?: string; note?: string; url?: string }[];
+  officialInfoVerifiedAt?: string;
   fundingCoverage?: string;
   objectives: string;
   eligibilitySummary: string;
@@ -241,6 +260,8 @@ export interface CoachingOutput {
   competitivePosition?: CompetitivePosition;
   generatedAt: string;
   modelVersion: string;
+  /** "you" when written to the student in the second person; older coaching has none. */
+  voice?: string;
   cvParsedAt?: string;
 }
 
@@ -365,6 +386,8 @@ export interface CountryGuide {
   name: string;
   flag: string;
   tagline: string;
+  /** Optional editorial headline for the overview section, e.g. "Shorter degrees. Smarter maths." */
+  overviewHeadline?: string;
   overview: string;
   scholarshipCulture: string;
   livingCosts: string;
@@ -432,15 +455,90 @@ export interface HumanCoach {
   photoUrl?: string;
   credential: "alumni" | "panel_member";
   credentialYear?: number;
-  scholarships: { opportunityId: string; opportunityTitle: string }[];
+  scholarships: {
+    opportunityId: string;
+    opportunityTitle: string;
+    /** Country of the scholarship (directory filter). */
+    country?: string;
+    /** The coach won this one and we verified their proof. */
+    verifiedWin?: boolean;
+  }[];
   sessionFeeUSD: number;
   platformFeePercent: number;
   linkedIn?: string;
   status: "pending" | "approved" | "rejected";
   totalSessions: number;
-  averageRating?: number;
+  /** Null until the coach has 3 reviews, so one review can't define them. */
+  averageRating?: number | null;
+  ratingCount?: number;
+  verifiedAwards?: { opportunityId: string; scholarshipTitle: string; awardYear: number; verifiedAt: string }[];
+  /** ScolarNav confirmed the credential (a verified award, or an invited panel member). */
+  credentialVerified?: boolean;
   approvedAt?: string;
   createdAt: string;
+}
+
+export interface CoachReview {
+  _id: string;
+  rating: number;
+  comment: string;
+  ratedAt: string;
+  reviewer: { firstName: string; country?: string };
+  scholarship?: string;
+  coachReply?: { text: string; at: string };
+}
+
+export interface CoachReviewsResponse {
+  rating: { average: number | null; count: number };
+  breakdown: Record<string, number>;
+  reviews: CoachReview[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+/** A student's own award proof, as they see it (never the checks behind it). */
+export interface AwardProof {
+  _id: string;
+  /** Missing for a scholarship that is not in our catalogue. */
+  opportunityId?: string;
+  scholarshipTitle: string;
+  awardYear: number;
+  proofKind: "email" | "pdf" | "image";
+  fileName: string;
+  status: "pending" | "approved" | "rejected";
+  reviewNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+/** The applicant's own coach application, as they see it. */
+export interface CoachApplication {
+  _id: string;
+  name: string;
+  bio: string;
+  photoUrl?: string;
+  credential: "alumni" | "panel_member";
+  credentialYear?: number;
+  scholarships: { opportunityId: string; opportunityTitle: string }[];
+  sessionFeeUSD: number;
+  linkedIn?: string;
+  applicationNote: string;
+  status: "pending" | "approved" | "rejected";
+  rejectionNote?: string;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt?: string;
+  verifiedAwards?: { scholarshipTitle: string; awardYear: number }[];
+}
+
+export interface CoachEligibility {
+  coach: CoachApplication | null;
+  verifiedAwards: { _id: string; opportunityId: string; scholarshipTitle: string; awardYear: number }[];
+  pendingAwards: { _id: string; opportunityId: string; scholarshipTitle: string; awardYear: number; createdAt: string }[];
+  rejectedAwards: { _id: string; opportunityId: string; scholarshipTitle: string; awardYear: number; reviewNote?: string }[];
+  panelInvite: { invitedAt: string } | null;
+  canApply: boolean;
 }
 
 export interface CoachingBooking {
@@ -459,6 +557,10 @@ export interface CoachingBooking {
   completedAt?: string;
   rating?: number;
   ratingComment?: string;
+  ratedAt?: string;
+  reviewPublic?: boolean;
+  coachReply?: { text: string; at: string };
+  reviewHidden?: boolean;
   createdAt: string;
 }
 
@@ -654,4 +756,39 @@ export interface AdminPartner {
   status: "draft" | "active" | "paused";
   featured: boolean;
   sortOrder: number;
+}
+
+export type PlanId = "free" | "single" | "plus" | "max";
+
+/** What the signed-in person's plan allows, and what they have used this period (from the API). */
+export interface Entitlements {
+  plan: PlanId;
+  planName: string;
+  paid: boolean;
+  recurring: boolean;
+  /** Roadmap, For You matches, readiness refresh. */
+  planTools: boolean;
+  scholarshipLimit: number;
+  mentorAllowance: number;
+  scheduledPlan: "plus" | "max" | null;
+  scheduledAt: string | null;
+  singlePass: { opportunityId: string; opportunityTitle: string; expiresAt: string } | null;
+  /** Granted by an admin: nothing to pay or renew; subscribing to a plan replaces it. */
+  complimentary?: boolean;
+  activeScholarships: { opportunityId: string; title: string; startedAt: string }[];
+  mentorUsed: number;
+  aiAllowanceUsedPercent: number;
+  periodEnd: string | null;
+}
+
+/** A plan as listed on the pricing and billing pages. */
+export interface PublicPlan {
+  id: PlanId;
+  name: string;
+  kind: "free" | "monthly";
+  scholarships: number;
+  mentorMessages: number;
+  planTools: boolean;
+  usd: { first: number; recurring: number };
+  ngn: { first: number; recurring: number };
 }

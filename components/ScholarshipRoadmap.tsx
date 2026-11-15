@@ -11,7 +11,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 
 function formatDate(iso: string | null): string {
   if (!iso) return "No date yet";
-  return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  // Plain dates (YYYY-MM-DD) are read as local midnight; full timestamps are used as they are.
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T00:00:00" : iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
 const STATUS_BADGE: Record<ScholarshipRoadmapStep["status"], { label: string; cls: string } | null> = {
@@ -36,7 +37,7 @@ function Switch({ checked, onChange, label, hint, disabled }: { checked: boolean
         onClick={() => onChange(!checked)}
         className="flex h-11 w-11 shrink-0 items-center justify-center disabled:opacity-50"
       >
-        <span className={`relative h-6 w-11 rounded-full transition-colors duration-150 ${checked ? "bg-forest" : "bg-control"}`}>
+        <span className={`relative h-6 w-11 rounded-full transition-colors duration-150 ${checked ? "bg-plum" : "bg-rule-strong"}`}>
           <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-150 ${checked ? "translate-x-5" : ""}`} />
         </span>
       </button>
@@ -152,23 +153,23 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
   }
 
   return (
-    <section className="card card-pad space-y-8" aria-labelledby="roadmap-heading">
+    <section className="space-y-8 rounded-3xl bg-white p-6 sm:p-9" aria-labelledby="roadmap-heading">
       <div>
-        <p className="eyebrow">Your plan from today</p>
-        <h2 id="roadmap-heading" className="h2 mt-1">Roadmap</h2>
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand">Your plan from today</p>
+        <h2 id="roadmap-heading" className="mt-1 font-hero text-2xl font-bold text-ink sm:text-3xl">Roadmap</h2>
         <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">{data.headline}</p>
 
         {w.percentElapsed !== null && w.state === "open" && (
           <div className="mt-4">
             <div
-              className="h-2 overflow-hidden rounded-full bg-surface-2"
+              className="h-2.5 overflow-hidden rounded-full bg-rule"
               role="progressbar"
               aria-valuenow={w.percentElapsed}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label="Share of the application window used"
             >
-              <div className="h-full rounded-full bg-forest" style={{ width: `${w.percentElapsed}%` }} />
+              <div className="h-full rounded-full bg-brand" style={{ width: `${w.percentElapsed}%` }} />
             </div>
             <p className="mt-1.5 text-sm text-slate">
               {w.percentElapsed}% of the application window used
@@ -180,7 +181,7 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
 
       {covered.length > 0 && (
         <details className="group">
-          <summary className="flex min-h-touch cursor-pointer list-none items-center gap-2 text-sm font-semibold text-forest">
+          <summary className="flex min-h-touch cursor-pointer list-none items-center gap-2 text-sm font-semibold text-plum">
             <Check size={16} aria-hidden="true" />
             {covered.length} step{covered.length === 1 ? "" : "s"} already covered
           </summary>
@@ -210,9 +211,9 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
                   onClick={() => markDone(s.key)}
                   disabled={savingKey === s.key}
                   aria-busy={savingKey === s.key}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-surface-2 disabled:opacity-60"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-lilac disabled:opacity-60"
                 >
-                  <span className="h-5 w-5 rounded border-2 border-control bg-white" />
+                  <span className="h-5 w-5 rounded border-2 border-rule-strong bg-white" />
                 </button>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +231,7 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
                         href={s.addToGoogleCalendar}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-touch items-center gap-1 font-semibold text-forest hover:underline"
+                        className="inline-flex min-h-touch items-center gap-1 font-semibold text-plum hover:underline"
                       >
                         <CalendarPlus size={14} aria-hidden="true" />
                         Add to Google Calendar
@@ -247,7 +248,7 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
       {data.partners.length > 0 && <PartnerList partners={data.partners} heading="Language test preparation" />}
 
       <div className="space-y-5 border-t border-rule pt-6">
-        <h3 className="h3">Reminders and calendar</h3>
+        <h3 className="font-hero text-lg font-bold text-ink">Reminders and calendar</h3>
         <Switch
           checked={data.prefs.remindersEnabled}
           onChange={(v) => setPref({ remindersEnabled: v })}
@@ -262,21 +263,21 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
         />
 
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={downloadIcs} disabled={downloading} aria-busy={downloading} className="btn-secondary">
+          <button type="button" onClick={downloadIcs} disabled={downloading} aria-busy={downloading} className="btn-secondary rounded-xl">
             <Download size={16} aria-hidden="true" />
             {downloading ? "Preparing file" : "Download calendar file"}
           </button>
-          <button type="button" onClick={() => getFeed(false)} disabled={feedBusy} aria-busy={feedBusy} className="btn-secondary">
+          <button type="button" onClick={() => getFeed(false)} disabled={feedBusy} aria-busy={feedBusy} className="btn-secondary rounded-xl">
             {feedBusy ? "Creating link" : "Get my calendar link"}
           </button>
         </div>
 
         {feedUrl && (
-          <div className="rounded-lg bg-surface p-4">
+          <div className="rounded-2xl bg-lilac p-4">
             <label htmlFor="feed-url" className="label">Your private calendar link</label>
             <div className="flex flex-wrap gap-2">
               <input id="feed-url" readOnly value={feedUrl.url} onFocus={(e) => e.currentTarget.select()} className="input min-w-0 flex-1" />
-              <button type="button" onClick={copyFeed} className="btn-secondary shrink-0">
+              <button type="button" onClick={copyFeed} className="btn-secondary shrink-0 rounded-xl">
                 <Copy size={16} aria-hidden="true" />
                 {copied ? "Copied" : "Copy"}
               </button>
@@ -285,7 +286,7 @@ export default function ScholarshipRoadmap({ opportunityId }: { opportunityId: s
               In Google Calendar, open Other calendars, choose From URL and paste this link. Anyone with the link can see your dates, so keep it private.
             </p>
             <div className="mt-3 flex flex-wrap gap-4">
-              <a href={feedUrl.googleCalendarAdd} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-touch items-center text-sm font-semibold text-forest hover:underline">
+              <a href={feedUrl.googleCalendarAdd} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-touch items-center text-sm font-semibold text-plum hover:underline">
                 Open in Google Calendar
               </a>
               <button type="button" onClick={() => getFeed(true)} disabled={feedBusy} className="inline-flex min-h-touch items-center text-sm font-semibold text-danger hover:underline disabled:opacity-50">

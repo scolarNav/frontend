@@ -5,8 +5,9 @@ import { opportunityPath } from "@/lib/paths";
 import { knownProvider } from "@/lib/opportunities";
 import { levelByValue } from "@/lib/taxonomy";
 
-// Kept so existing callers that pass a size variant keep compiling. Cards are uniform now.
-export type CardVariant = "featured" | "default" | "compact";
+// "portal" is the signed-in Discover card (tags, title, then country and a status dot). The others are kept so
+// existing callers that pass a size variant keep compiling; they render the standard card.
+export type CardVariant = "featured" | "default" | "compact" | "portal";
 
 const TYPE_LABELS: Record<string, string> = {
   scholarship: "Scholarship",
@@ -93,8 +94,28 @@ function dateLine(status: StatusKind, d: number | null, deadline?: string, appli
   }
 }
 
+/** One short status for the portal card: the words carry the meaning, the dot adds colour. */
+function portalStatus(status: StatusKind, d: number | null, deadline?: string, applicationOpens?: string): { text: string; dot: string } {
+  const short = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Lagos" });
+  switch (status) {
+    case "urgent":
+    case "closing-soon":
+      return { text: d === 0 ? "Closes today" : `${d} day${d === 1 ? "" : "s"} left`, dot: "bg-danger" };
+    case "open":
+      return { text: deadline ? `Closes ${short(deadline)}` : "Open now", dot: "bg-ok" };
+    case "get-ready":
+    case "opening-soon":
+      return { text: applicationOpens ? `Opens ${short(applicationOpens)}` : "Opens soon", dot: "bg-info" };
+    case "closed":
+      return { text: "Closed", dot: "bg-control" };
+    default:
+      return { text: "Dates to be announced", dot: "bg-control" };
+  }
+}
+
 export default function OpportunityCard({
   opportunity,
+  variant,
 }: {
   opportunity: Opportunity;
   variant?: CardVariant;
@@ -107,30 +128,56 @@ export default function OpportunityCard({
   const level = opportunity.degreeLevel !== "none" ? levelByValue(opportunity.degreeLevel)?.label : undefined;
   const provider = knownProvider(opportunity.provider);
 
+  if (variant === "portal") {
+    const ps = portalStatus(status, d, opportunity.deadline, opportunity.applicationOpens);
+    const where = opportunity.country && opportunity.country !== "Multiple" ? opportunity.country : provider || "Several countries";
+    return (
+      <Link
+        href={opportunityPath(opportunity)}
+        className="group block h-full rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum"
+      >
+        <article className="flex h-full flex-col rounded-2xl bg-white p-6 shadow-raised ring-1 ring-ink/70 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 sm:p-7">
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-lilac px-3 py-1 text-xs font-semibold text-plum">{TYPE_LABELS[opportunity.type] ?? opportunity.type}</span>
+            {level && <span className="rounded-full bg-lilac px-3 py-1 text-xs font-semibold text-plum">{level}</span>}
+          </div>
+          <h3 className="mt-4 line-clamp-3 flex-1 font-hero text-xl font-bold leading-snug text-ink transition-colors group-hover:text-plum">{opportunity.title}</h3>
+          <div className="mt-6 flex items-center justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate text-ink-soft">{where}</span>
+            <span className="flex shrink-0 items-center gap-2 text-ink-soft">
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${ps.dot}`} />
+              {ps.text}
+            </span>
+          </div>
+        </article>
+      </Link>
+    );
+  }
+
   return (
     <Link
       href={opportunityPath(opportunity)}
-      className="block h-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+      className="group block h-full rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum"
     >
-      <article className="case-card-interactive h-full flex flex-col p-5">
+      <article className="flex h-full flex-col rounded-2xl bg-white p-5 shadow-raised ring-1 ring-rule-strong transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-medium text-slate leading-5">
-            {TYPE_LABELS[opportunity.type] ?? opportunity.type}
-            {level && <span> · {level}</span>}
-          </p>
-          <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${pill}`}>
+          <div className="flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-lilac px-2.5 py-1 text-xs font-semibold text-plum">{TYPE_LABELS[opportunity.type] ?? opportunity.type}</span>
+            {level && <span className="rounded-full bg-lilac px-2.5 py-1 text-xs font-semibold text-plum">{level}</span>}
+          </div>
+          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${pill}`}>
             <Icon size={12} aria-hidden="true" />
             {label}
           </span>
         </div>
 
-        <h3 className="mt-3 font-display text-lg leading-snug text-ink line-clamp-3">{opportunity.title}</h3>
+        <h3 className="mt-3 line-clamp-3 font-hero text-lg font-semibold leading-snug text-ink transition-colors group-hover:text-plum">{opportunity.title}</h3>
 
-        <p className="mt-1.5 text-sm text-ink-soft line-clamp-2">
+        <p className="mt-1.5 line-clamp-2 text-sm text-ink-soft">
           {[provider, opportunity.country && opportunity.country !== "Multiple" ? opportunity.country : null].filter(Boolean).join(" · ")}
         </p>
 
-        <p className="mt-auto pt-4 text-sm font-mono">{dateLine(status, d, opportunity.deadline, opportunity.applicationOpens)}</p>
+        <p className="mt-auto pt-4 font-mono text-sm">{dateLine(status, d, opportunity.deadline, opportunity.applicationOpens)}</p>
       </article>
     </Link>
   );

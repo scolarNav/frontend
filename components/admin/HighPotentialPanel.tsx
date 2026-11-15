@@ -61,7 +61,7 @@ function Meter({ label, value, max }: { label: string; value: number; max: numbe
         <span className="font-semibold tabular-nums text-ink">{value} / {max}</span>
       </div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2" role="presentation">
-        <div className="h-full rounded-full bg-forest" style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+        <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
       </div>
     </div>
   );
@@ -130,7 +130,7 @@ function DetailDialog({ userId, onClose, onChanged }: { userId: string; onClose:
 
           {data.credential && (
             <section aria-labelledby="hp-cred" className="space-y-3">
-              <h3 id="hp-cred" className="h3">Credentials: {data.credential.score} of 100</h3>
+              <h3 id="hp-cred" className="font-hero text-lg font-bold text-ink">Credentials: {data.credential.score} of 100</h3>
               <Meter label="Academics" value={data.credential.academics} max={30} />
               <Meter label="Language and tests" value={data.credential.languageAndTests} max={20} />
               <Meter label="Work experience" value={data.credential.experience} max={20} />
@@ -148,7 +148,7 @@ function DetailDialog({ userId, onClose, onChanged }: { userId: string; onClose:
           )}
 
           <section aria-labelledby="hp-matches" className="space-y-2">
-            <h3 id="hp-matches" className="h3">Saved scholarships, best fit first</h3>
+            <h3 id="hp-matches" className="font-hero text-lg font-bold text-ink">Saved scholarships, best fit first</h3>
             {data.matches.length === 0 ? (
               <p className="text-sm text-slate">No open saved scholarships.</p>
             ) : (
@@ -172,7 +172,7 @@ function DetailDialog({ userId, onClose, onChanged }: { userId: string; onClose:
           </section>
 
           <section aria-labelledby="hp-support" className="space-y-4 border-t border-rule pt-6">
-            <h3 id="hp-support" className="h3">Confidential support</h3>
+            <h3 id="hp-support" className="font-hero text-lg font-bold text-ink">Confidential support</h3>
             <p className="text-sm text-slate">Only admins can see this. The student is never shown these notes.</p>
 
             {data.support && (data.support.notes.length > 0 || data.support.resourcesShared.length > 0) && (
@@ -186,7 +186,7 @@ function DetailDialog({ userId, onClose, onChanged }: { userId: string; onClose:
                   <ul className="list-disc pl-5 text-sm text-ink-soft">
                     {data.support.resourcesShared.map((r, i) => (
                       <li key={i}>
-                        {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-forest hover:underline">{r.label}</a> : r.label}
+                        {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-plum hover:underline">{r.label}</a> : r.label}
                         <span className="text-slate"> · shared {new Date(r.sharedAt).toLocaleDateString()}</span>
                       </li>
                     ))}
@@ -222,7 +222,7 @@ function DetailDialog({ userId, onClose, onChanged }: { userId: string; onClose:
               </div>
             </div>
             {saveError && <Alert variant="danger">{saveError}</Alert>}
-            <button type="button" onClick={save} disabled={saving} aria-busy={saving} className="btn-primary">
+            <button type="button" onClick={save} disabled={saving} aria-busy={saving} className="btn-brand">
               {saving ? "Saving" : "Save support record"}
             </button>
           </section>
@@ -276,7 +276,7 @@ export default function HighPotentialPanel() {
               type="button"
               aria-pressed={minScore === m}
               onClick={() => { setMinScore(m); setPage(1); }}
-              className={`min-h-touch rounded-md px-4 text-sm font-semibold transition-colors duration-150 ${minScore === m ? "bg-navy text-white" : "bg-white text-ink-soft hover:bg-surface-2"}`}
+              className={`min-h-touch rounded-md px-4 text-sm font-semibold transition-colors duration-150 ${minScore === m ? "bg-plum text-white" : "bg-white text-ink-soft hover:bg-lilac"}`}
             >
               {m}+
               {data && <span className="ml-1.5 font-normal opacity-80">({data.bands.find((b) => b.min === m)?.count ?? 0})</span>}
@@ -330,7 +330,7 @@ export default function HighPotentialPanel() {
                       <p className="text-slate">{u.country ?? "Country not set"} · {u.plan}</p>
                     </td>
                     <td className="whitespace-nowrap">
-                      <p className="font-display text-2xl tabular-nums text-ink">{u.rankScore}</p>
+                      <p className="font-hero font-bold text-2xl tabular-nums text-ink">{u.rankScore}</p>
                       {u.coachingTier && <p className="text-xs capitalize text-slate">coaching: {u.coachingTier}</p>}
                     </td>
                     <td>

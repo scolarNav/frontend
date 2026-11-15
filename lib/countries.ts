@@ -170,3 +170,46 @@ const PAYSTACK_COUNTRY_CODES = new Set([
 export function usesPaystack(countryCode: string): boolean {
   return PAYSTACK_COUNTRY_CODES.has(countryCode.toUpperCase());
 }
+
+// Free-text country names for the CV location fallback. Same list as the API (billingController.ts).
+const AFRICAN_COUNTRY_NAMES = [
+  "nigeria", "kenya", "ghana", "ethiopia", "rwanda", "egypt", "morocco",
+  "south africa", "uganda", "tanzania", "senegal", "cameroon", "mozambique",
+  "zimbabwe", "zambia", "botswana", "namibia", "mali", "burkina faso",
+  "niger", "benin", "togo", "guinea", "sierra leone", "liberia",
+  "ivory coast", "côte d'ivoire", "democratic republic of congo", "drc",
+  "angola", "malawi", "chad", "sudan", "south sudan", "eritrea",
+  "djibouti", "somalia", "libya", "tunisia", "algeria", "mauritius",
+  "madagascar", "seychelles", "cape verde", "gambia", "guinea-bissau",
+  "equatorial guinea", "gabon", "central african republic", "burundi",
+  "lesotho", "eswatini", "swaziland", "comoros",
+];
+
+export type PaymentGateway = "paystack" | "stripe";
+
+/**
+ * Stripe is switched off until we have a Stripe account: everyone pays through Paystack, in naira. Set
+ * NEXT_PUBLIC_STRIPE_ENABLED=true (and STRIPE_ENABLED=true on the API) to turn it back on.
+ */
+export const STRIPE_ENABLED = process.env.NEXT_PUBLIC_STRIPE_ENABLED === "true";
+
+/**
+ * Which checkout a person gets: Paystack for Africa, Stripe everywhere else. Mirrors the API's
+ * isAfricanUser (account country, then a previous Paystack payment, then the CV's location), plus one
+ * frontend-only fallback: when the account has no country (or there is no account), the country the
+ * visitor is browsing from (lib/geo.ts).
+ */
+export function paymentGateway(
+  user: { country?: string; subscription?: { gateway?: string }; cvData?: { location?: string } } | null | undefined,
+  visitorCountry?: string | null
+): PaymentGateway {
+  if (!STRIPE_ENABLED) return "paystack";
+  if (user) {
+    if (user.country && usesPaystack(user.country)) return "paystack";
+    if (user.subscription?.gateway === "paystack") return "paystack";
+    const location = (user.cvData?.location || "").toLowerCase();
+    if (location && AFRICAN_COUNTRY_NAMES.some((n) => location.includes(n))) return "paystack";
+    if (user.country) return "stripe";
+  }
+  return visitorCountry && usesPaystack(visitorCountry) ? "paystack" : "stripe";
+}

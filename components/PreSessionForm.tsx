@@ -138,7 +138,7 @@ export default function PreSessionForm({
                 aria-checked={selected}
                 onClick={() => set("currentStage", s.value)}
                 className={`min-h-touch rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                  selected ? "bg-forest-soft text-ink ring-2 ring-forest" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-surface-2"
+                  selected ? "bg-lilac text-ink ring-2 ring-plum" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-lilac"
                 }`}
               >
                 {s.label}
@@ -192,12 +192,12 @@ export default function PreSessionForm({
         <input id={id("success")} maxLength={300} value={value.successLooksLike} onChange={(e) => set("successLooksLike", e.target.value)} className="input" />
       </div>
 
-      <label className="flex min-h-touch cursor-pointer items-start gap-3 rounded-lg bg-surface p-4">
+      <label className="flex min-h-touch cursor-pointer items-start gap-3 rounded-xl bg-lilac p-4">
         <input
           type="checkbox"
           checked={value.shareProfileWithCoach}
           onChange={(e) => set("shareProfileWithCoach", e.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-forest"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-plum"
         />
         <span className="text-sm">
           <span className="block font-semibold text-ink">Share my profile with this coach (recommended)</span>

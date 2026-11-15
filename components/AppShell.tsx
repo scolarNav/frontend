@@ -1,75 +1,89 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { hasAiAccess, hasPlanTools, planLabel } from "@/lib/plan";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarDays,
+  ArrowLeftRight,
+  Banknote,
+  ChartLine,
   Compass,
-  CreditCard,
   FileText,
-  GraduationCap,
+  FingerprintPattern,
+  FolderOpen,
   Globe,
+  GraduationCap,
+  House,
   LayoutDashboard,
   ListChecks,
-  ArrowLeftRight,
   LogOut,
   Map as MapIcon,
   Menu,
-  MessageSquare,
-  Mic,
-  PlusCircle,
-  ShieldCheck,
+  Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
   UserRound,
-  Video,
+  Users,
+  UserSearch,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import Wordmark from "./Wordmark";
 
 interface NavItem {
   href: string;
   label: string;
   Icon: LucideIcon;
-  pro?: boolean;
+  /** Shows a "Plus" badge when the plan doesn't include it: "tools" = Plus/Max, "paid" = any paid plan. */
+  pro?: "tools" | "paid";
 }
 
-/** Signed-in navigation, grouped by what the person is trying to do. */
-function buildNav(isCoach: boolean, isAdmin: boolean): { title: string; items: NavItem[] }[] {
+/** Signed-in navigation, grouped by what the person is trying to do. Icons follow the Nov 2026 sidebar design. */
+function buildNav(isCoach: boolean, isAdmin: boolean, coachApplicationPending = false): { title: string; items: NavItem[] }[] {
   return [
-    { title: "Overview", items: [{ href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard }] },
+    {
+      title: "Overview",
+      items: isCoach
+        ? [
+            { href: "/coaches/dashboard", label: "Coach portal", Icon: GraduationCap },
+            { href: "/dashboard?view=student", label: "Student dashboard", Icon: House },
+          ]
+        : [{ href: "/dashboard", label: "Dashboard", Icon: House }],
+    },
     {
       title: "Find",
       items: [
-        { href: "/", label: "Discover", Icon: Compass },
+        { href: "/discover", label: "Discover", Icon: Compass },
         { href: "/countries", label: "Country guides", Icon: Globe },
-        { href: "/deadlines", label: "Deadlines", Icon: CalendarDays },
+        { href: "/deadlines", label: "Deadlines", Icon: ChartLine },
       ],
     },
     {
       title: "Prepare",
       items: [
-        { href: "/roadmap", label: "My roadmap", Icon: MapIcon, pro: true },
-        { href: "/interview", label: "Mock interview", Icon: Mic, pro: true },
-        { href: "/mentor", label: "Mentor", Icon: MessageSquare },
+        { href: "/roadmap", label: "My roadmap", Icon: MapIcon, pro: "tools" },
+        { href: "/interview", label: "Mock interview", Icon: Monitor, pro: "paid" },
+        { href: "/mentor", label: "Mentor", Icon: FingerprintPattern },
         { href: "/cv", label: "My CV", Icon: FileText },
       ],
     },
     {
       title: "Support",
       items: [
-        { href: "/bookings", label: "My sessions", Icon: Video },
-        ...(isCoach ? [{ href: "/coaches/dashboard", label: "Coach portal", Icon: GraduationCap }] : []),
-        { href: "/submit-scholarship", label: "Submit a scholarship", Icon: PlusCircle },
+        { href: "/coaches", label: "Find a coach", Icon: UserSearch },
+        { href: "/bookings", label: "My sessions", Icon: FolderOpen },
+        ...(!isCoach && coachApplicationPending ? [{ href: "/coaches/apply", label: "Coach application", Icon: GraduationCap }] : []),
       ],
     },
     {
       title: "Account",
       items: [
-        { href: "/profile", label: "Profile", Icon: UserRound },
-        { href: "/pricing", label: "Plan and billing", Icon: CreditCard },
-        ...(isAdmin ? [{ href: "/admin", label: "Admin", Icon: ShieldCheck }] : []),
+        { href: "/profile", label: "Profile", Icon: Users },
+        { href: "/billing", label: "Plan and billing", Icon: Banknote },
+        ...(isAdmin ? [{ href: "/admin", label: "Admin", Icon: UserRound }] : []),
       ],
     },
   ];
@@ -88,31 +102,55 @@ function buildCoachNav(): { title: string; items: NavItem[] }[] {
     },
     {
       title: "Account",
-      items: [{ href: "/dashboard", label: "Switch to student view", Icon: ArrowLeftRight }],
+      items: [{ href: "/dashboard?view=student", label: "Switch to student view", Icon: ArrowLeftRight }],
     },
   ];
 }
 
 function isActive(pathname: string | null, href: string) {
   if (!pathname) return false;
+  href = href.split(/[?#]/)[0];
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavList({ onNavigate, variant }: { onNavigate?: () => void; variant: "student" | "coach" }) {
+function usePlanAccess() {
+  const { user } = useAuth();
+  return { paid: hasAiAccess(user), tools: hasPlanTools(user), label: planLabel(user) };
+}
+
+function NavList({
+  onNavigate,
+  variant,
+  collapsed = false,
+}: {
+  onNavigate?: () => void;
+  variant: "student" | "coach";
+  /** Icon-only rail: labels stay available to screen readers and as hover tooltips. */
+  collapsed?: boolean;
+}) {
   const { user } = useAuth();
   const pathname = usePathname();
-  const isPro =
-    user?.subscription?.plan === "pro" &&
-    (user?.subscription?.status === "active" || user?.subscription?.status === "trialing");
-  const groups = variant === "coach" ? buildCoachNav() : buildNav(!!user?.isCoach, !!user?.isAdmin);
+  const access = usePlanAccess();
+  const groups = variant === "coach" ? buildCoachNav() : buildNav(!!user?.isCoach, !!user?.isAdmin, user?.coachStatus === "pending");
 
   return (
-    <nav aria-label="Main" className="space-y-6">
-      {groups.map((g) => (
+    <nav aria-label="Main" className="space-y-4 lg:space-y-2">
+      {groups.map((g, i) => (
         <div key={g.title}>
-          <p className="px-3 text-xs font-semibold uppercase tracking-widest text-white/60">{g.title}</p>
-          <ul className="mt-2 space-y-0.5">
+          {/* The group title fades out when collapsed (still read by screen readers); a divider fades in in its place. */}
+          <div className="relative">
+            <p className={`sidebar-fade whitespace-nowrap px-3 text-xs text-white/60 ${collapsed ? "opacity-0" : "opacity-100"}`}>
+              {g.title}
+            </p>
+            {i > 0 && (
+              <div
+                aria-hidden="true"
+                className={`sidebar-fade absolute inset-x-2 top-1/2 border-t border-white/10 ${collapsed ? "opacity-100" : "opacity-0"}`}
+              />
+            )}
+          </div>
+          <ul className="mt-1 space-y-0.5 lg:space-y-0">
             {g.items.map(({ href, label, Icon, pro }) => {
               const active = !href.includes("#") && isActive(pathname, href);
               return (
@@ -121,14 +159,26 @@ function NavList({ onNavigate, variant }: { onNavigate?: () => void; variant: "s
                     href={href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-touch items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
-                      active ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+                    title={collapsed ? label : undefined}
+                    className={`sidebar-link relative flex min-h-touch items-center gap-3 overflow-hidden rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-white ${
+                      active ? "sidebar-active" : "text-white/90 hover:bg-white/10 hover:text-white"
                     }`}
                   >
+                    {/* The icon never moves: the same padding applies open or collapsed, so only the width changes. */}
                     <Icon size={18} aria-hidden="true" className="shrink-0" />
-                    <span className="flex-1">{label}</span>
-                    {pro && !isPro && (
-                      <span className="rounded-full bg-brass px-2 py-0.5 text-xs font-semibold text-navy">Pro</span>
+                    <span className={`sidebar-fade flex-1 whitespace-nowrap ${collapsed ? "opacity-0" : "opacity-100"}`}>{label}</span>
+                    {pro && !access[pro] && (
+                      <>
+                        <span
+                          className={`sidebar-fade rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-ink ${collapsed ? "opacity-0" : "opacity-100"}`}
+                        >
+                          Plus
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`sidebar-fade absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand ${collapsed ? "opacity-100" : "opacity-0"}`}
+                        />
+                      </>
                     )}
                   </Link>
                 </li>
@@ -141,16 +191,59 @@ function NavList({ onNavigate, variant }: { onNavigate?: () => void; variant: "s
   );
 }
 
-function UserCard({ onNavigate, variant }: { onNavigate?: () => void; variant: "student" | "coach" }) {
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
+/** The profile photo uploaded on /profile; initials when there is none or it fails to load. */
+function SidebarAvatar({ name, photoUrl, title }: { name: string; photoUrl?: string; title?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photoUrl]);
+  const size = "h-11 w-11 shrink-0 rounded-full lg:h-9 lg:w-9";
+
+  if (photoUrl && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photoUrl}
+        alt=""
+        aria-hidden="true"
+        title={title}
+        width={44}
+        height={44}
+        onError={() => setFailed(true)}
+        className={`${size} object-cover ring-2 ring-white/20`}
+      />
+    );
+  }
+  return (
+    <span title={title} aria-hidden="true" className={`${size} flex items-center justify-center bg-ok text-sm font-bold text-white lg:text-xs`}>
+      {initials(name)}
+    </span>
+  );
+}
+
+/** Bottom of the sidebar: who is signed in, a settings shortcut and sign out. */
+function UserCard({
+  onNavigate,
+  variant,
+  collapsed = false,
+}: {
+  onNavigate?: () => void;
+  variant: "student" | "coach";
+  collapsed?: boolean;
+}) {
   const { user, loading, logout } = useAuth();
-  const isPro =
-    user?.subscription?.plan === "pro" &&
-    (user?.subscription?.status === "active" || user?.subscription?.status === "trialing");
+  const access = usePlanAccess();
 
   if (loading || !user) {
+    if (collapsed) {
+      return <div aria-hidden="true" className="mx-2 my-2 h-9 w-9 animate-soft-pulse rounded-full bg-white/15" />;
+    }
     return (
       <div aria-hidden="true" className="flex items-center gap-3 px-3 py-3">
-        <div className="h-9 w-9 animate-soft-pulse rounded-full bg-white/15" />
+        <div className="h-11 w-11 animate-soft-pulse rounded-full bg-white/15" />
         <div className="flex-1 space-y-2">
           <div className="h-3 w-24 animate-soft-pulse rounded bg-white/15" />
           <div className="h-3 w-14 animate-soft-pulse rounded bg-white/15" />
@@ -159,20 +252,22 @@ function UserCard({ onNavigate, variant }: { onNavigate?: () => void; variant: "
     );
   }
 
+  const iconBtn = "flex h-11 w-11 lg:h-9 lg:w-9 shrink-0 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white";
+
+  const plan = variant === "coach" ? "Coach" : access.label;
+
   return (
-    <div className="space-y-1">
-      <Link
-        href="/profile"
-        onClick={onNavigate}
-        className="flex items-center gap-3 rounded-md px-3 py-2 transition-colors hover:bg-white/10"
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brass text-sm font-semibold text-navy">
-          {user.fullName.charAt(0).toUpperCase()}
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-white">{user.fullName}</span>
-          <span className="block text-xs text-white/70">{variant === "coach" ? "Coach" : isPro ? "Pro plan" : "Free plan"}</span>
-        </span>
+    <div
+      key={collapsed ? "rail" : "full"}
+      className={`animate-fade-in ${collapsed ? "flex flex-col items-start gap-1 px-2 py-1" : "flex items-center gap-2 px-2 py-2 lg:gap-1 lg:py-1"}`}
+    >
+      <SidebarAvatar name={user.fullName} photoUrl={user.photoUrl} title={collapsed ? `${user.fullName} · ${plan}` : undefined} />
+      <span className={collapsed ? "sr-only" : "min-w-0 flex-1"}>
+        <span className="block truncate text-sm font-semibold text-white">{user.fullName}</span>
+        <span className="block text-xs text-white/70">{plan}</span>
+      </span>
+      <Link href="/profile" onClick={onNavigate} aria-label="Profile and settings" title="Profile and settings" className={iconBtn}>
+        <Settings size={18} aria-hidden="true" />
       </Link>
       <button
         type="button"
@@ -180,22 +275,55 @@ function UserCard({ onNavigate, variant }: { onNavigate?: () => void; variant: "
           onNavigate?.();
           logout();
         }}
-        className="flex min-h-touch w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+        aria-label="Sign out"
+        title="Sign out"
+        className={iconBtn}
       >
         <LogOut size={18} aria-hidden="true" />
-        Sign out
       </button>
     </div>
   );
 }
+
+function Logo() {
+  return <Image src="/logo/logo-white.png" alt="" width={205} height={54} priority className="h-10 w-auto" />;
+}
+
+const SIDEBAR_BG = "bg-plum bg-gradient-to-b from-plum to-[#231924]";
+const COLLAPSE_KEY = "ScolarNav_sidebar_collapsed";
 
 /** Layout for signed-in screens: a fixed sidebar on large screens, a top bar with a drawer on small ones. */
 export default function AppShell({ children, variant = "student" }: { children: React.ReactNode; variant?: "student" | "coach" }) {
   const home = variant === "coach" ? "/coaches/dashboard" : "/dashboard";
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Desktop only: icon-only sidebar. Remembered on this device.
+  const [collapsed, setCollapsed] = useState(false);
+  // Off until the saved state has been applied, so opening a page never plays the collapse animation.
+  const [animate, setAnimate] = useState(false);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
+    } catch {
+      /* storage blocked: keep it expanded */
+    }
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setAnimate(true)));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1");
+      } catch {
+        /* storage blocked: the choice lasts for this visit only */
+      }
+      return !c;
+    });
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -205,33 +333,54 @@ export default function AppShell({ children, variant = "student" }: { children: 
   }, [open]);
 
   return (
-    <div className="min-h-screen lg:pl-64">
+    <div className={`min-h-screen ${collapsed ? "lg:pl-16" : "lg:pl-64"} ${animate ? "shell-motion" : ""}`}>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-navy lg:flex">
-        <div className="px-5 py-5">
-          <Link href={home} aria-label="ScolarNav dashboard">
-            <Wordmark onDark />
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden lg:flex ${collapsed ? "w-16" : "w-64"} ${
+          animate ? "sidebar-motion" : ""
+        } ${SIDEBAR_BG}`}
+      >
+        {/* The toggle is pinned to the sidebar's right edge, so it travels with the edge and ends up centred on the rail. */}
+        <div className="relative flex items-center border-b border-white/10 py-3 pl-6 pr-14">
+          <Link
+            href={home}
+            aria-label="ScolarNav dashboard"
+            aria-hidden={collapsed || undefined}
+            tabIndex={collapsed ? -1 : undefined}
+            className={`sidebar-fade inline-block shrink-0 focus-visible:outline-white ${collapsed ? "pointer-events-none opacity-0" : "opacity-100"}`}
+          >
+            <Logo />
           </Link>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="absolute right-2.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/10 hover:text-white active:bg-white/15 focus-visible:outline-white"
+          >
+            {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
+          </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 pb-4">
-          <NavList variant={variant} />
+        <div className="sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
+          <NavList variant={variant} collapsed={collapsed} />
         </div>
-        <div className="border-t border-white/10 p-3">
-          <UserCard variant={variant} />
+        <div className="border-t border-white/10 p-2">
+          <UserCard variant={variant} collapsed={collapsed} />
         </div>
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-navy px-4 lg:hidden">
-        <Link href={home} aria-label="ScolarNav dashboard">
-          <Wordmark onDark />
+      <header className={`sticky top-0 z-30 flex h-16 items-center justify-between px-4 lg:hidden ${SIDEBAR_BG}`}>
+        <Link href={home} aria-label="ScolarNav dashboard" className="focus-visible:outline-white">
+          <Logo />
         </Link>
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open menu"
           aria-expanded={open}
-          className="flex h-11 w-11 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-white"
         >
           <Menu size={22} aria-hidden="true" />
         </button>
@@ -246,19 +395,19 @@ export default function AppShell({ children, variant = "student" }: { children: 
             onClick={() => setOpen(false)}
             className="absolute inset-0 animate-fade-in bg-ink/50"
           />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-full animate-fade-in flex-col bg-navy shadow-overlay">
-            <div className="flex items-center justify-between px-5 py-4">
-              <Wordmark onDark />
+          <div className={`absolute inset-y-0 left-0 flex w-72 max-w-full animate-fade-in flex-col shadow-overlay ${SIDEBAR_BG}`}>
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <Logo />
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close menu"
-                className="flex h-11 w-11 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus-visible:outline-white"
               >
                 <X size={22} aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 pb-4">
+            <div className="sidebar-scroll flex-1 overflow-y-auto px-4 py-5">
               <NavList variant={variant} onNavigate={() => setOpen(false)} />
             </div>
             <div className="border-t border-white/10 p-3">

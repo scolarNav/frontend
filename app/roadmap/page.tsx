@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { hasPlanTools } from "@/lib/plan";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Roadmap, UserProfile } from "@/lib/types";
 import UpgradePrompt from "@/components/UpgradePrompt";
 import { Alert } from "@/components/ui/States";
-import { Check } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { CalendarPlus, Check } from "lucide-react";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { ProgressBar } from "@/components/ui/Spinner";
 import { Chip } from "@/components/ui/Chip";
 import SavedScholarshipPlans from "@/components/SavedScholarshipPlans";
+import RoadmapCalendarCard from "@/components/RoadmapCalendarCard";
+import { currentWeek, googleWeekLink, shortDate, weekStartDate } from "@/lib/roadmap-weeks";
+import { SITE_URL } from "@/lib/site";
 
 const DEGREE_LEVELS = ["Undergraduate", "Master's", "PhD", "Postdoc", "Professional", "Not sure yet"];
 const COUNTRIES = [
@@ -38,6 +41,36 @@ const MONTH_YEARS: string[] = [];
     MONTH_YEARS.push(d.toLocaleString("en-GB", { month: "long", year: "numeric" }));
   }
 })();
+
+// Portal look shared by every state of the page: lilac page, small label, big title.
+const OUTLINE_BTN =
+  "inline-flex min-h-touch items-center justify-center rounded-xl bg-white/40 px-5 font-button text-base text-ink ring-1 ring-inset ring-ink transition-colors hover:bg-white";
+
+function RoadmapFrame({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="light-fields min-h-screen bg-lilac px-4 py-10 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-10">
+          <p className="font-hero text-base text-ink-soft">My roadmap</p>
+          <h1 className="mt-2 font-hero text-4xl font-bold leading-[1.05] tracking-tight text-ink sm:text-6xl">{title}</h1>
+          {description && <p className="mt-5 max-w-4xl text-sm leading-relaxed text-ink-soft sm:text-base">{description}</p>}
+          {action && <div className="mt-7">{action}</div>}
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function RoadmapPage() {
   const { user, loading: authLoading } = useAuth();
@@ -175,32 +208,28 @@ export default function RoadmapPage() {
   if (authLoading || loading) return <SkeletonPage variant="list" />;
   if (!user) return null;
 
-  const isPro = user.subscription?.plan === "pro" &&
-    (user.subscription?.status === "active" || user.subscription?.status === "trialing");
+  const isPro = hasPlanTools(user);
 
   if (!isPro) {
     return (
-      <div className="page-narrow">
-        <PageHeader eyebrow="Pro" title="My roadmap" description="A dated plan for each scholarship, counted from today." />
+      <RoadmapFrame title="Your dated plan" description="A dated plan for each scholarship, counted from today.">
         <UpgradePrompt feature="roadmap" />
-      </div>
+      </RoadmapFrame>
     );
   }
 
   if (showForm) {
     return (
-      <div className="page-narrow">
-        <PageHeader
-          eyebrow="My roadmap"
-          title="Build your plan"
-          description="Answer a few questions and we will generate a short plan, counted from today, built around your goals, timeline and target countries."
-        />
+      <RoadmapFrame
+        title="Build your plan"
+        description="Answer a few questions and we will generate a short plan, counted from today, built around your goals, timeline and target countries."
+      >
 
         <SavedScholarshipPlans />
 
         {error && <Alert variant="danger" className="mb-4">{error}</Alert>}
 
-        <div className="card card-pad space-y-8">
+        <div className="space-y-8 rounded-3xl bg-white p-6 sm:p-10">
           <fieldset>
             <legend className="label">
               Which countries are you targeting? <span className="font-normal text-slate">(select all that apply)</span>
@@ -291,7 +320,7 @@ export default function RoadmapPage() {
           </fieldset>
 
           <div>
-            <button type="button" onClick={saveAndGenerate} disabled={generating} aria-busy={generating} className="btn-primary btn-block">
+            <button type="button" onClick={saveAndGenerate} disabled={generating} aria-busy={generating} className="btn-brand btn-block min-h-14 rounded-xl text-base">
               {generating ? "Building your plan" : "Build my plan"}
             </button>
             {generating && (
@@ -302,7 +331,7 @@ export default function RoadmapPage() {
             )}
           </div>
         </div>
-      </div>
+      </RoadmapFrame>
     );
   }
 
@@ -311,50 +340,67 @@ export default function RoadmapPage() {
   const totalTasks = roadmap.weeks.reduce((sum, w) => sum + w.tasks.length, 0);
   const doneTasks = completedTasks.size;
   const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+  const thisWeek = currentWeek(roadmap.generatedAt);
 
   return (
-    <div className="page-narrow">
-      <PageHeader
-        eyebrow="My roadmap"
-        title={roadmap.title}
-        description={roadmap.overview}
-        actions={<button type="button" onClick={() => setShowForm(true)} className="btn-secondary">Update goals</button>}
-      />
+    <RoadmapFrame
+      title={roadmap.title}
+      description={roadmap.overview}
+      action={<button type="button" onClick={() => setShowForm(true)} className={OUTLINE_BTN}>Update goals</button>}
+    >
 
       <SavedScholarshipPlans />
 
-      <section className="card card-pad mb-10" aria-label="Roadmap progress">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-sm text-ink-soft">{doneTasks} of {totalTasks} tasks done</p>
-          <p className="text-sm font-semibold text-forest">{pct}%</p>
+      <section className="mb-8 rounded-3xl bg-white px-6 py-6 sm:px-9 sm:py-8" aria-label="Roadmap progress">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <p className="text-base text-slate sm:text-lg">{doneTasks} of {totalTasks} tasks done</p>
+          <p className="text-base font-semibold text-brand sm:text-lg">{pct}%</p>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Roadmap progress">
-          <div className="h-full rounded-full bg-forest transition-all duration-500" style={{ width: `${pct}%` }} />
+        <div className="h-3 overflow-hidden rounded-full bg-rule" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Roadmap progress">
+          <div className="h-full rounded-full bg-brand transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
       </section>
 
-      <ol>
+      <RoadmapCalendarCard />
+
+      <ol className="mt-14">
         {roadmap.weeks.map((week, i) => {
           const weekDone = week.tasks.every((_, j) => completedTasks.has(`${week.week}-${j}`));
+          const start = weekStartDate(roadmap.generatedAt, week.week);
+          const isNow = week.week === thisWeek;
+          const gcal = googleWeekLink({ week: week.week, label: week.label, start, tasks: week.tasks, milestone: week.milestone, pageUrl: `${SITE_URL}/roadmap` });
           return (
             <li key={week.week} className="flex gap-4 sm:gap-5">
               {/* Timeline spine */}
               <div className="flex flex-col items-center">
                 <div
-                  className={`z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
-                    weekDone ? "bg-forest text-white" : "bg-white text-forest ring-2 ring-inset ring-forest"
+                  className={`z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
+                    weekDone ? "bg-plum text-white" : isNow ? "bg-brand text-white" : "bg-white text-slate ring-2 ring-inset ring-rule-strong"
                   }`}
                 >
                   {weekDone ? <Check size={16} aria-hidden="true" /> : week.week}
                   {weekDone && <span className="sr-only">Week {week.week} complete</span>}
                 </div>
-                {i < roadmap.weeks.length - 1 && <div className="my-1 w-0.5 flex-1 bg-rule-strong" />}
+                {i < roadmap.weeks.length - 1 && <div className="my-2 w-px flex-1 bg-rule-strong" />}
               </div>
 
               {/* Content */}
-              <div className="min-w-0 flex-1 pb-8">
-                <h2 className={`font-display text-lg ${weekDone ? "text-slate line-through" : "text-ink"}`}>{week.label}</h2>
-                {week.milestone && <p className="mb-2 mt-0.5 text-sm font-medium text-warn">Milestone: {week.milestone}</p>}
+              <div className="min-w-0 flex-1 pb-10">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate">
+                  <span>From {shortDate(start)}</span>
+                  {isNow && <span className="rounded-full bg-brand/10 px-2 py-0.5 font-semibold text-brand-deep">This week</span>}
+                  <a href={gcal} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[1.75rem] items-center gap-1 font-semibold text-plum hover:underline">
+                    <CalendarPlus size={13} aria-hidden="true" />
+                    Add week to Google Calendar
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </p>
+                <h2 className={`mt-1 font-hero text-lg font-bold leading-snug sm:text-xl ${weekDone ? "text-slate line-through" : "text-ink"}`}>{week.label}</h2>
+                {week.milestone && (
+                  <p className="mt-2 inline-flex rounded-lg bg-white px-3 py-1.5 text-sm text-ink-soft">
+                    <span className="mr-1 font-semibold text-plum">Milestone:</span> {week.milestone}
+                  </p>
+                )}
                 <ul className="mt-2 space-y-1">
                   {week.tasks.map((task, j) => {
                     const taskKey = `${week.week}-${j}`;
@@ -368,16 +414,16 @@ export default function RoadmapPage() {
                           aria-checked={isDone}
                           onClick={() => toggleTask(taskKey)}
                           disabled={isToggling}
-                          className="flex min-h-touch w-full items-start gap-3 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-surface-2 disabled:opacity-60"
+                          className="flex min-h-touch w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-white disabled:opacity-60"
                         >
                           <span
                             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors ${
-                              isDone ? "border-forest bg-forest text-white" : "border-control bg-white"
+                              isDone ? "border-plum bg-plum text-white" : "border-rule-strong bg-white"
                             }`}
                           >
                             {isDone && <Check size={14} aria-hidden="true" />}
                           </span>
-                          <span className={`text-sm leading-snug ${isDone ? "text-slate line-through" : "text-ink-soft"}`}>{task}</span>
+                          <span className={`text-sm leading-relaxed sm:text-base ${isDone ? "text-slate line-through" : "text-ink"}`}>{task}</span>
                         </button>
                       </li>
                     );
@@ -389,9 +435,9 @@ export default function RoadmapPage() {
         })}
       </ol>
 
-      <p className="mt-4 text-sm text-slate">
-        Generated {new Date(roadmap.generatedAt).toLocaleDateString()} from your profile and CV.
+      <p className="mt-2 text-sm text-slate">
+        Generated {new Date(roadmap.generatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} from your profile and CV.
       </p>
-    </div>
+    </RoadmapFrame>
   );
 }

@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Garet, the button typeface. It is not on Google Fonts: drop Garet-Book.woff2 and Garet-Heavy.woff2
+   into public/fonts/. Until then buttons fall back to the body font. */
+@font-face {
+  font-family: "Garet";
+  src: local("Garet Book"), local("Garet-Book"), url("/fonts/Garet-Book.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Garet";
+  src: local("Garet Heavy"), local("Garet-Heavy"), url("/fonts/Garet-Heavy.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ---------------------------------------------------------------------------
    ScolarNav design system
    Tokens live in tailwind.config.ts. This file defines the shared building
@@ -14,12 +31,20 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* Browsers give fieldsets min-width: min-content, so one long unbreakable line inside (a truncated
+     scholarship title, say) stretches the whole form sideways. Let them shrink like any block. */
+  fieldset {
+    min-width: 0;
+  }
+
   body {
     @apply bg-surface text-ink antialiased;
   }
 
+  /* Selected text: a see-through brand orange, so it shows on white cards and on plum bands alike. */
   ::selection {
-    @apply bg-forest text-white;
+    background-color: rgb(255 102 0 / 0.32);
+    color: inherit;
   }
 
   /* One visible focus ring for every interactive element. */
@@ -100,7 +125,7 @@
 
   .card,
   .case-card {
-    @apply min-w-0 rounded-xl bg-white;
+    @apply min-w-0 rounded-xl bg-[#0E0F0F];
   }
 
   .card-interactive,
@@ -109,7 +134,7 @@
   }
 
   .card-pad {
-    @apply p-5 sm:p-6;
+    @apply p-5 sm:p-6 ;
   }
 
   .divider {
@@ -122,8 +147,19 @@
   .btn-secondary,
   .btn-ghost,
   .btn-danger {
-    @apply inline-flex min-h-touch items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-semibold
+    @apply inline-flex min-h-touch items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-medium
       transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Every button is set in Garet (see @font-face at the top). */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger,
+  .btn-brand,
+  .btn-ember,
+  .btn-outline-light {
+    font-family: "Garet", var(--font-body), sans-serif;
   }
 
   .btn-primary {
@@ -140,6 +176,59 @@
 
   .btn-danger {
     @apply bg-danger text-white hover:bg-red-800;
+  }
+
+  /* Brand v3 buttons. brand: general calls to action. ember: footer. outline-light: secondary on plum. */
+  .btn-brand,
+  .btn-ember,
+  .btn-outline-light {
+    @apply inline-flex min-h-touch items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-medium
+      transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-brand {
+    @apply bg-brand text-white hover:bg-brand-deep active:bg-brand-deep;
+  }
+
+  .btn-ember {
+    @apply bg-ember text-white hover:bg-ember-deep active:bg-ember-deep;
+  }
+
+  .btn-outline-light {
+    @apply border border-white/70 bg-transparent text-white hover:bg-white hover:text-plum active:bg-white active:text-plum;
+  }
+
+  /* Auth pages (sign up, sign in, password). Plain CSS on purpose: these render without a dev-server
+     restart, which new tailwind.config colours need. coal is the dark sign-up card, coal-field its inputs,
+     fog the light sign-in inputs. White text is 19:1 on coal and 15:1 on coal-field. */
+  .surface-coal {
+    background-color: #0e0f0f;
+    color: #ffffff;
+  }
+
+  .surface-coal-field {
+    background-color: #252727;
+    color: #ffffff;
+  }
+
+  .surface-fog {
+    background-color: #ececec;
+  }
+
+  .btn-coal {
+    background-color: #0e0f0f;
+    color: #ffffff;
+  }
+
+  .btn-coal:hover,
+  .btn-coal:active {
+    background-color: #252727;
+  }
+
+  /* Signed-in sidebar: the current page. Magenta on the plum sidebar; white text on it is 8:1. */
+  .sidebar-active {
+    background-color: #8b1a93;
+    color: #ffffff;
   }
 
   .btn-sm {
@@ -184,7 +273,7 @@
 
   .input,
   .textarea {
-    @apply block min-h-touch w-full rounded-md border border-control bg-white px-3.5 py-2.5 text-base text-ink
+    @apply block min-h-touch w-full rounded-md border border-control bg-[#333] px-3.5 py-2.5 text-base text-[#cccc]
       placeholder:text-slate transition-colors duration-150 focus:border-forest
       disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-60 sm:text-sm;
   }
@@ -195,6 +284,48 @@
 
   select.input {
     @apply pr-9;
+  }
+
+  /* Light forms on white cards (coach booking, coach application, coach dashboard): white fields with
+     dark text and a visible edge. Scoped by a wrapper class, so the global .input / .textarea style is
+     untouched elsewhere. Plain CSS so it applies without a dev-server restart. */
+  .light-fields .input,
+  .light-fields .textarea {
+    background-color: #ffffff;
+    color: #0f172a;
+    border-color: #7c8ba0;
+  }
+
+  .light-fields .input:focus,
+  .light-fields .textarea:focus {
+    border-color: #3a0b3d;
+  }
+
+  /* Portal forms (profile): fields with a dark edge and rounder corners, as in the Nov 2026 design. */
+  .ink-fields .input,
+  .ink-fields .textarea {
+    background-color: #ffffff;
+    color: #0f172a;
+    border-color: #1e1e1e;
+    border-radius: 0.75rem;
+    min-height: 3rem;
+  }
+
+  .ink-fields .input:focus,
+  .ink-fields .textarea:focus {
+    border-color: #3a0b3d;
+  }
+
+  .ink-fields .input:disabled {
+    background-color: #f7f1f9;
+    color: #5b6b80;
+    border-color: #cfc2d4;
+  }
+
+  /* Same scope for surfaces: .card / .case-card are dark globally; inside light pages (admin) they are white. */
+  .light-fields .card,
+  .light-fields .case-card {
+    background-color: #ffffff;
   }
 
   /* -- Badges --------------------------------------------------------------- */
@@ -324,5 +455,66 @@
   .progress-bar {
     animation: none !important;
     width: 100%;
+  }
+}
+
+/* Signed-in sidebar links on laptops and up: compact enough that the whole menu fits without scrolling.
+   Phones keep 44px touch targets (the drawer). Unlayered so it overrides min-h-touch and text-sm. */
+@media (min-width: 1024px) {
+  .sidebar-link {
+    min-height: 2rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+}
+
+/* Sidebar scroll areas: a thin, rounded, low-contrast thumb on the plum background instead of the
+   default grey bar. It brightens while the pointer is over the menu or a link inside has focus. */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb,
+.sidebar-scroll:focus-within::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.32);
+}
+.sidebar-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+/* Firefox has no ::-webkit-scrollbar; it uses the standard properties instead. Chrome also reads the
+   standard ones and would then ignore the rules above, so they are only set where webkit styling is missing. */
+@supports not selector(::-webkit-scrollbar) {
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+  }
+  .sidebar-scroll:hover,
+  .sidebar-scroll:focus-within {
+    scrollbar-color: rgb(255 255 255 / 0.32) transparent;
+  }
+}
+
+/* Sidebar collapse: the panel's width and the page's left padding move together, 300ms with a soft ease-out.
+   Width is a layout property; it is animated here because the sidebar is fixed (only the page padding reflows)
+   and it only happens on laptops and up. Labels fade rather than pop. Reduced motion keeps only the fades. */
+.sidebar-motion {
+  transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shell-motion {
+  transition: padding-left 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sidebar-fade {
+  transition: opacity 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-motion,
+  .shell-motion {
+    transition: none;
   }
 }

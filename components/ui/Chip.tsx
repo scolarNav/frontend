@@ -8,7 +8,7 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
       onClick={onClick}
       aria-pressed={active}
       className={`inline-flex min-h-touch items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
-        active ? "bg-navy text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-surface-2"
+        active ? "bg-plum text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-lilac hover:text-plum"
       }`}
     >
       {active && <Check size={14} aria-hidden="true" />}

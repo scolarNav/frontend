@@ -11,7 +11,7 @@ interface OgCardProps {
   footnote?: string;
 }
 
-/** 1200x630 social card. Rendered by next/og, so only flexbox layout and inline styles. */
+/** 1200x630 social card in brand v3 (plum, orange accent). Rendered by next/og, so only flexbox layout and inline styles. */
 export function OgCard({ eyebrow, title, subtitle, footnote }: OgCardProps) {
   const shown = title.length > 140 ? `${title.slice(0, 137).trimEnd()}…` : title;
   const fontSize = title.length > 90 ? 52 : title.length > 55 ? 62 : 74;
@@ -23,27 +23,27 @@ export function OgCard({ eyebrow, title, subtitle, footnote }: OgCardProps) {
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        background: "#f8f6f2",
+        background: "#3A0B3D",
         padding: "64px 72px",
-        borderLeft: "20px solid #b8501f",
+        borderLeft: "20px solid #FF6600",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
         <BrandMark size={64} />
-        <div style={{ display: "flex", fontSize: 34, fontWeight: 700, color: "#1a2d45" }}>ScolarNav</div>
-        <div style={{ display: "flex", marginLeft: "auto", fontSize: 24, letterSpacing: 3, textTransform: "uppercase", color: "#64748B" }}>
+        <div style={{ display: "flex", fontSize: 34, fontWeight: 700, color: "#FFFFFF" }}>ScolarNav</div>
+        <div style={{ display: "flex", marginLeft: "auto", fontSize: 24, letterSpacing: 3, textTransform: "uppercase", color: "#E9D9EE" }}>
           {eyebrow}
         </div>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div style={{ display: "flex", fontSize, fontWeight: 700, lineHeight: 1.08, color: "#0f172a" }}>{shown}</div>
-        {subtitle ? <div style={{ display: "flex", fontSize: 36, color: "#334155" }}>{subtitle}</div> : null}
+        <div style={{ display: "flex", fontSize, fontWeight: 700, lineHeight: 1.08, color: "#FFFFFF" }}>{shown}</div>
+        {subtitle ? <div style={{ display: "flex", fontSize: 36, color: "#E9D9EE" }}>{subtitle}</div> : null}
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 28 }}>
-        <div style={{ display: "flex", color: "#b8501f", fontWeight: 700 }}>{footnote ?? ""}</div>
-        <div style={{ display: "flex", color: "#64748B" }}>www.scolarnav.com</div>
+        <div style={{ display: "flex", color: "#FF6600", fontWeight: 700 }}>{footnote ?? ""}</div>
+        <div style={{ display: "flex", color: "#E9D9EE" }}>www.scolarnav.com</div>
       </div>
     </div>
   );

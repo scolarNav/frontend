@@ -2,12 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Check } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { Alert } from "@/components/ui/States";
-import { Chip } from "@/components/ui/Chip";
+import OnboardingCvUpload from "@/components/OnboardingCvUpload";
 
 const TARGET_COUNTRIES = [
   "United Kingdom", "United States", "Germany", "Canada", "Australia",
@@ -36,10 +35,33 @@ const DEGREE_LEVELS = [
 
 const STEPS = ["Countries", "Subjects", "Your CV"];
 
+/** Outline pill; selected is brand orange with dark text (6:1). */
+function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex min-h-touch items-center rounded-full border px-5 text-base transition-colors ${
+        active ? "border-brand bg-brand text-ink" : "border-ink bg-white text-ink hover:bg-lilac"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const primaryBtn =
+  "inline-flex min-h-touch items-center justify-center rounded-lg bg-brand px-10 font-button text-base text-ink transition-colors hover:bg-brand-deep disabled:cursor-not-allowed disabled:opacity-50";
+const secondaryBtn =
+  "inline-flex min-h-touch items-center justify-center rounded-lg px-8 font-button text-base text-ink ring-1 ring-inset ring-ink transition-colors hover:bg-lilac";
+
 export default function OnboardingPage() {
   const router = useRouter();
   const { refreshUser, user, loading: authLoading } = useAuth();
   const [step, setStep] = useState(1);
+  // Step 3 shows its intro first; "Upload CV now" swaps in the uploader.
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!authLoading && user?.isCoach) router.replace("/coaches/dashboard");
@@ -93,129 +115,146 @@ export default function OnboardingPage() {
     router.push("/cv");
   }
 
+  const heading = "font-hero text-3xl font-bold leading-tight tracking-tight text-ink sm:text-5xl";
+  const intro = "mt-4 max-w-2xl text-sm leading-relaxed text-ink-soft";
+
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-10 sm:py-14">
-      {/* Progress: three labelled steps */}
-      <ol className="mb-8 grid grid-cols-3 gap-3" aria-label="Setup progress">
-        {STEPS.map((label, i) => {
-          const n = i + 1;
-          const state = n < step ? "done" : n === step ? "current" : "todo";
-          return (
-            <li key={label} aria-current={state === "current" ? "step" : undefined}>
-              <div className={`h-1.5 rounded-full ${state === "todo" ? "bg-rule-strong" : "bg-forest"}`} />
-              <p className={`mt-2 text-sm ${state === "current" ? "font-semibold text-ink" : "text-slate"}`}>
-                {n}. {label}
+    <div className="flex flex-1 flex-col bg-plum bg-gradient-to-b from-plum to-[#231924] px-4 pb-16 pt-10 sm:px-6 sm:pt-16">
+      <div className="mx-auto w-full max-w-6xl">
+        {/* Progress: three labelled steps */}
+        <ol className="grid grid-cols-3 gap-3 sm:gap-6" aria-label="Setup progress">
+          {STEPS.map((label, i) => {
+            const n = i + 1;
+            const state = n < step ? "done" : n === step ? "current" : "todo";
+            return (
+              <li key={label} aria-current={state === "current" ? "step" : undefined}>
+                <div className={`h-2 rounded-full ${state === "todo" ? "bg-white/90" : "bg-brand"}`} />
+                <p className={`mt-3 text-sm ${state === "current" ? "font-semibold text-white" : "text-white/65"}`}>
+                  {n}. {label}
+                  {state === "done" && <span className="sr-only"> (done)</span>}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-10 rounded-2xl bg-white px-5 py-8 shadow-overlay sm:mt-16 sm:px-12 sm:py-12 lg:px-24">
+          {/* Step 1: Target countries */}
+          {step === 1 && (
+            <div>
+              <h1 className={heading}>Where do you want to study?</h1>
+              <p className={intro}>
+                Pick the countries you are interested in. We will show scholarships from these countries first. Choose up to 6.
               </p>
-            </li>
-          );
-        })}
-      </ol>
 
-      <div className="card card-pad sm:p-8">
-        {/* Step 1: Target countries */}
-        {step === 1 && (
-          <div>
-            <h1 className="h2">Where do you want to study?</h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate">
-              Pick the countries you are interested in. We will show scholarships from these countries first. Choose up to 6.
-            </p>
-
-            <div className="mt-6 flex flex-wrap gap-2">
-              {TARGET_COUNTRIES.map((c) => (
-                <Chip key={c} active={targetCountries.includes(c)} onClick={() => setTargetCountries(toggleItem(targetCountries, c, 6))}>
-                  {c}
-                </Chip>
-              ))}
-            </div>
-
-            {error && <Alert variant="danger" className="mt-4">{error}</Alert>}
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={saveStep1} disabled={saving} aria-busy={saving} className="btn-primary">
-                {saving ? "Saving" : "Continue"}
-              </button>
-              <button type="button" onClick={() => setStep(2)} className="btn-ghost">
-                Skip for now
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 2: Field of study + degree level */}
-        {step === 2 && (
-          <div>
-            <h1 className="h2">What do you want to study?</h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate">
-              Choose your fields of interest (up to 5) and the degree level you are aiming for.
-            </p>
-
-            <div className="mt-6 flex flex-wrap gap-2">
-              {STUDY_FIELDS.map((f) => (
-                <Chip key={f} active={targetFields.includes(f)} onClick={() => setTargetFields(toggleItem(targetFields, f, 5))}>
-                  {f}
-                </Chip>
-              ))}
-            </div>
-
-            <div className="mt-8">
-              <p className="label">Target degree level</p>
-              <div className="flex flex-wrap gap-2">
-                {DEGREE_LEVELS.map((d) => (
-                  <Chip key={d.value} active={targetDegreeLevel === d.value} onClick={() => setTargetDegreeLevel(targetDegreeLevel === d.value ? "" : d.value)}>
-                    {d.label}
-                  </Chip>
+              <div className="mt-8 flex flex-wrap gap-3" role="group" aria-label="Countries">
+                {TARGET_COUNTRIES.map((c) => (
+                  <Pill key={c} active={targetCountries.includes(c)} onClick={() => setTargetCountries(toggleItem(targetCountries, c, 6))}>
+                    {c}
+                  </Pill>
                 ))}
               </div>
+              <p className="mt-3 text-sm text-slate" aria-live="polite">{targetCountries.length} of 6 chosen</p>
+
+              {error && <Alert variant="danger" className="mt-4">{error}</Alert>}
+
+              <div className="mt-10 flex flex-wrap items-center gap-4">
+                <button type="button" onClick={saveStep1} disabled={saving} aria-busy={saving} className={primaryBtn}>
+                  {saving ? "Saving" : "Continue"}
+                </button>
+                <button type="button" onClick={() => setStep(2)} className={secondaryBtn}>
+                  Skip for now
+                </button>
+              </div>
             </div>
+          )}
 
-            {error && <Alert variant="danger" className="mt-4">{error}</Alert>}
+          {/* Step 2: Field of study + degree level */}
+          {step === 2 && (
+            <div>
+              <h1 className={heading}>What do you want to study?</h1>
+              <p className={intro}>
+                Choose your fields of interest (up to 5) and the degree level you are aiming for.
+              </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={saveStep2} disabled={saving} aria-busy={saving} className="btn-primary">
-                {saving ? "Saving" : "Continue"}
-              </button>
-              <button type="button" onClick={() => setStep(3)} className="btn-ghost">
-                Skip for now
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Upload CV */}
-        {step === 3 && (
-          <div>
-            <h1 className="h2">Upload your CV</h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate">
-              Your CV lets us match scholarships to your real background and coach you with specifics instead of generic advice.
-            </p>
-
-            <div className="mt-6 rounded-lg bg-surface p-5">
-              <p className="text-sm font-semibold text-ink">What your CV unlocks</p>
-              <ul className="mt-3 space-y-2.5">
-                {[
-                  "Scholarship matching scored against your real experience",
-                  "A readiness score with specific gaps identified",
-                  "Mentor advice that references your actual background",
-                  "Mock interview questions tailored to each scholarship",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 text-sm text-ink-soft">
-                    <Check size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
-                    {item}
-                  </li>
+              <div className="mt-8 flex flex-wrap gap-3" role="group" aria-label="Fields of interest">
+                {STUDY_FIELDS.map((f) => (
+                  <Pill key={f} active={targetFields.includes(f)} onClick={() => setTargetFields(toggleItem(targetFields, f, 5))}>
+                    {f}
+                  </Pill>
                 ))}
-              </ul>
-            </div>
+              </div>
+              <p className="mt-3 text-sm text-slate" aria-live="polite">{targetFields.length} of 5 chosen</p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/cv" className="btn-primary">
-                Upload CV now
-              </Link>
-              <button type="button" onClick={finish} className="btn-ghost">
-                Skip and continue
-              </button>
+              <div className="mt-8">
+                <p id="degree-label" className="font-hero text-lg font-semibold text-ink">Target degree level</p>
+                <div className="mt-3 flex flex-wrap gap-3" role="group" aria-labelledby="degree-label">
+                  {DEGREE_LEVELS.map((d) => (
+                    <Pill key={d.value} active={targetDegreeLevel === d.value} onClick={() => setTargetDegreeLevel(targetDegreeLevel === d.value ? "" : d.value)}>
+                      {d.label}
+                    </Pill>
+                  ))}
+                </div>
+              </div>
+
+              {error && <Alert variant="danger" className="mt-4">{error}</Alert>}
+
+              <div className="mt-10 flex flex-wrap items-center gap-4">
+                <button type="button" onClick={saveStep2} disabled={saving} aria-busy={saving} className={primaryBtn}>
+                  {saving ? "Saving" : "Continue"}
+                </button>
+                <button type="button" onClick={() => setStep(3)} className={secondaryBtn}>
+                  Skip for now
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+
+          {/* Step 3: Upload CV, intro first, then the uploader */}
+          {step === 3 && !uploading && (
+            <div>
+              <h1 className={heading}>Upload your CV</h1>
+              <p className={intro}>
+                Your CV lets us match scholarships to your real background and coach you with specifics instead of generic advice.
+              </p>
+
+              <div className="mt-8">
+                <p className="font-hero text-base font-semibold text-ink">What your CV unlocks</p>
+                <ul className="mt-4 space-y-3">
+                  {[
+                    "Scholarship matching scored against your real experience",
+                    "A readiness score with specific gaps identified",
+                    "Mentor advice that references your actual background",
+                    "Mock interview questions tailored to each scholarship",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-sm text-ink-soft">
+                      <Check size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-10 flex flex-wrap items-center gap-4">
+                <button type="button" onClick={() => setUploading(true)} className={primaryBtn}>
+                  Upload CV now
+                </button>
+                <button type="button" onClick={finish} className={secondaryBtn}>
+                  Skip and continue
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && uploading && (
+            <div>
+              <h1 className="font-hero text-3xl font-bold tracking-tight text-ink">CV and background</h1>
+              <div className="mt-8 max-w-2xl">
+                <OnboardingCvUpload onClose={() => setUploading(false)} onUploaded={refreshUser} onProceed={() => router.push("/cv")} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

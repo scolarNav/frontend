@@ -3,17 +3,20 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
-import Wordmark from "@/components/Wordmark";
 import { PageLoader } from "@/components/ui/PageLoader";
 import AiUsagePanel from "@/components/admin/AiUsagePanel";
 import HighPotentialPanel from "@/components/admin/HighPotentialPanel";
 import PartnersPanel from "@/components/admin/PartnersPanel";
+import AccessPanel from "@/components/admin/AccessPanel";
+import AwardProofsPanel from "@/components/admin/AwardProofsPanel";
+import CoachReviewsPanel from "@/components/admin/CoachReviewsPanel";
 import {
   BarChart3, TrendingUp, Database, BookOpen, Users, Trophy,
   UserCheck, Share2, Inbox, Flag, Menu, X, LogOut,
-  ChevronRight, ChevronDown, Coins, Award, Handshake,
+  ChevronRight, ChevronDown, Coins, Award, Handshake, LockKeyhole, BadgeCheck, MessageSquareWarning,
 } from "lucide-react";
 
 interface PaymentRecord {
@@ -162,6 +165,13 @@ interface AdminCoach {
   totalSessions: number;
   averageRating?: number;
   createdAt: string;
+  userId?: { _id: string; fullName: string; email: string } | null;
+  verifiedAwards?: { scholarshipTitle: string; awardYear: number }[];
+  awardProofs?: { _id: string; scholarshipTitle: string; awardYear: number; status: "pending" | "approved" | "rejected"; createdAt: string }[];
+  panelInvited?: boolean;
+  canApprove?: boolean;
+  approvalBlocker?: string | null;
+  decisionEmail?: { status: "sent" | "failed"; at: string; error?: string };
 }
 
 interface AdminBooking {
@@ -181,7 +191,7 @@ interface AdminBooking {
   createdAt: string;
 }
 
-type Tab = "stats" | "analytics" | "highpotential" | "partners" | "aiusage" | "database" | "opportunities" | "users" | "celebrations" | "coaches" | "referrals" | "submissions" | "reports";
+type Tab = "stats" | "access" | "analytics" | "highpotential" | "partners" | "aiusage" | "database" | "opportunities" | "users" | "celebrations" | "coaches" | "awards" | "reviews" | "referrals" | "submissions" | "reports";
 
 function trialDaysLeft(periodEnd?: string): number | null {
   if (!periodEnd) return null;
@@ -235,11 +245,17 @@ function CoachCard({
   coach,
   onUpdate,
   onDelete,
+  onResendEmail,
+  onOpenAwards,
 }: {
   coach: AdminCoach;
   onUpdate: (update: any) => void;
   onDelete: () => void;
+  onResendEmail: () => Promise<void>;
+  onOpenAwards: () => void;
 }) {
+  const [resending, setResending] = useState(false);
+  const proof = coach.awardProofs?.[0];
   const [rejectionNote, setRejectionNote] = useState("");
   const [feeEdit, setFeeEdit] = useState(false);
   const [feeVal, setFeeVal] = useState(String(coach.platformFeePercent));
@@ -251,7 +267,7 @@ function CoachCard({
         {coach.photoUrl ? (
           <img src={coach.photoUrl} alt={coach.name} className="w-10 h-10 rounded-full object-cover shrink-0" />
         ) : (
-          <div className="w-10 h-10 rounded-full bg-rule flex items-center justify-center shrink-0 font-display text-sm text-slate">{coach.name[0]}</div>
+          <div className="w-10 h-10 rounded-full bg-rule flex items-center justify-center shrink-0 font-hero font-bold text-sm text-slate">{coach.name[0]}</div>
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -294,6 +310,50 @@ function CoachCard({
             <p className="text-sm text-slate">LinkedIn: <a href={coach.linkedIn} target="_blank" rel="noreferrer" className="underline">{coach.linkedIn}</a></p>
           )}
 
+          {/* Credential */}
+          <div>
+            <p className="mb-1 text-sm text-slate">Credential check</p>
+            {coach.credential === "panel_member" ? (
+              <p className="text-sm text-ink">{coach.panelInvited ? "Invited as a selection panel member." : "No panel invitation on record."}</p>
+            ) : coach.verifiedAwards?.length ? (
+              <p className="text-sm text-ok">Award verified: {coach.verifiedAwards.map((a) => `${a.scholarshipTitle} (${a.awardYear})`).join(", ")}</p>
+            ) : proof ? (
+              <p className="text-sm text-ink">
+                Award proof {proof.status === "pending" ? "waiting for review" : proof.status}: {proof.scholarshipTitle} ({proof.awardYear}).{" "}
+                <button type="button" onClick={onOpenAwards} className="font-semibold text-plum underline">Open award proofs</button>
+              </p>
+            ) : (
+              <p className="text-sm text-ink">No award proof sent yet.</p>
+            )}
+          </div>
+
+          {/* Decision email */}
+          {coach.decisionEmail && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className={coach.decisionEmail.status === "sent" ? "text-ok" : "text-danger"}>
+                {coach.decisionEmail.status === "sent" ? "Decision email sent" : "Decision email failed"} on {new Date(coach.decisionEmail.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                {coach.decisionEmail.error ? ` (${coach.decisionEmail.error})` : ""}
+              </span>
+              <button
+                type="button"
+                disabled={resending}
+                aria-busy={resending}
+                onClick={async () => { setResending(true); try { await onResendEmail(); } finally { setResending(false); } }}
+                className="btn-secondary btn-sm"
+              >
+                {resending ? "Sending" : "Resend email"}
+              </button>
+            </div>
+          )}
+          {!coach.decisionEmail && coach.status !== "pending" && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="text-slate">No record of a decision email (decided before emails were tracked).</span>
+              <button type="button" disabled={resending} aria-busy={resending} onClick={async () => { setResending(true); try { await onResendEmail(); } finally { setResending(false); } }} className="btn-secondary btn-sm">
+                {resending ? "Sending" : "Send it now"}
+              </button>
+            </div>
+          )}
+
           {/* Platform fee editor */}
           <div className="flex items-center gap-2">
             <p className="text-xs font-mono text-slate uppercase">Platform fee %</p>
@@ -314,7 +374,17 @@ function CoachCard({
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-2">
             {coach.status !== "approved" && (
-              <button onClick={() => onUpdate({ status: "approved", rejectionNote: undefined })} className="btn-secondary btn-sm">Approve</button>
+              <div className="flex flex-col gap-1">
+                <button
+                  onClick={() => onUpdate({ status: "approved" })}
+                  disabled={coach.canApprove === false}
+                  aria-describedby={coach.approvalBlocker ? `blocker-${coach._id}` : undefined}
+                  className="btn-secondary btn-sm self-start"
+                >
+                  Approve
+                </button>
+                {coach.approvalBlocker && <p id={`blocker-${coach._id}`} className="max-w-xs text-xs text-slate">{coach.approvalBlocker}</p>}
+              </div>
             )}
             {coach.status !== "rejected" && (
               <div className="flex gap-2 items-center">
@@ -586,9 +656,21 @@ export default function AdminPage() {
   async function handleCoachUpdate(id: string, update: Partial<Pick<AdminCoach, "status" | "rejectionNote" | "platformFeePercent" | "sessionFeeUSD">>) {
     try {
       const { coach } = await api.patch<{ coach: AdminCoach }>(`/admin/coaches/${id}`, update);
-      setCoaches((prev) => prev.map((c) => c._id === id ? coach : c));
+      setCoaches((prev) => prev.map((c) => (c._id === id ? { ...c, ...coach, userId: c.userId, canApprove: true, approvalBlocker: null } : c)));
+      if (update.status && coach.decisionEmail?.status === "failed") {
+        setError(`Saved, but the email to ${coach.name} failed${coach.decisionEmail.error ? ` (${coach.decisionEmail.error})` : ""}. Use Resend email on their card.`);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update coach.");
+    }
+  }
+
+  async function handleResendCoachEmail(id: string) {
+    try {
+      const { decisionEmail } = await api.post<{ decisionEmail: AdminCoach["decisionEmail"] }>(`/admin/coaches/${id}/resend-email`);
+      setCoaches((prev) => prev.map((c) => (c._id === id ? { ...c, decisionEmail } : c)));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not resend the email.");
     }
   }
 
@@ -839,6 +921,7 @@ export default function AdminPage() {
 
   const TABS: { key: Tab; label: string; badge?: number; icon: React.ReactNode }[] = [
     { key: "stats",         label: "Overview",       icon: <BarChart3 size={16} /> },
+    { key: "access",        label: "Early access",   icon: <LockKeyhole size={16} /> },
     { key: "analytics",     label: "Analytics",      icon: <TrendingUp size={16} /> },
     { key: "highpotential", label: "High potential", icon: <Award size={16} /> },
     { key: "partners",      label: "Partners",       icon: <Handshake size={16} /> },
@@ -848,6 +931,8 @@ export default function AdminPage() {
     { key: "users",         label: "Users",          icon: <Users size={16} />, badge: users.length },
     { key: "celebrations",  label: "Celebrations",   icon: <Trophy size={16} />, badge: stats?.pendingCelebrations || undefined },
     { key: "coaches",       label: "Coaches",        icon: <UserCheck size={16} /> },
+    { key: "awards",        label: "Award proofs",   icon: <BadgeCheck size={16} /> },
+    { key: "reviews",       label: "Coach reviews",  icon: <MessageSquareWarning size={16} /> },
     { key: "referrals",     label: "Referrals",      icon: <Share2 size={16} />, badge: stats?.totalReferrals || undefined },
     { key: "submissions",   label: "Submissions",    icon: <Inbox size={16} />, badge: stats?.pendingSubmissions || undefined },
     { key: "reports",       label: "Reports",        icon: <Flag size={16} /> },
@@ -856,28 +941,28 @@ export default function AdminPage() {
   const activeTab = TABS.find((t) => t.key === tab);
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-surface">
+    <div className="light-fields flex h-dvh overflow-hidden bg-lilac">
       {/* Mobile overlay */}
       {sidebarOpen && <div className="fixed inset-0 z-20 animate-fade-in bg-ink/50 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-60 shrink-0 flex-col bg-navy transition-transform duration-200 lg:static lg:h-full lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-64 shrink-0 flex-col bg-plum bg-gradient-to-b from-plum to-[#231924] transition-transform duration-200 lg:static lg:h-full lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <Link href="/" aria-label="ScolarNav home">
-            <Wordmark onDark />
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+          <Link href="/" aria-label="ScolarNav home" className="focus-visible:outline-white">
+            <Image src="/logo/logo-white.png" alt="" width={205} height={54} priority className="h-9 w-auto" />
           </Link>
           <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="flex h-11 w-11 items-center justify-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white lg:hidden">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <p className="px-5 pb-2 pt-5 text-xs font-semibold uppercase tracking-widest text-white/60">Admin</p>
+        <p className="px-7 pb-1.5 pt-4 text-xs text-white/60">Admin</p>
 
-        <nav aria-label="Admin sections" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
+        <nav aria-label="Admin sections" className="flex-1 space-y-0.5 overflow-y-auto px-4 pb-4">
           {TABS.map(({ key, label, badge, icon }) => {
             const active = tab === key;
             return (
@@ -886,13 +971,13 @@ export default function AdminPage() {
                 type="button"
                 onClick={() => { setTab(key); setSidebarOpen(false); }}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-touch w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
-                  active ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+                className={`sidebar-link flex min-h-touch w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-white ${
+                  active ? "sidebar-active" : "text-white/90 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span aria-hidden="true" className="shrink-0">{icon}</span>
                 <span className="flex-1 text-left">{label}</span>
-                {badge ? <span className="rounded-full bg-brass px-2 py-0.5 text-xs font-semibold text-navy">{badge}</span> : null}
+                {badge ? <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-ink">{badge}</span> : null}
               </button>
             );
           })}
@@ -900,13 +985,13 @@ export default function AdminPage() {
 
         <div className="border-t border-white/10 p-3">
           <div className="flex items-center gap-3 px-3 py-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brass text-sm font-semibold text-navy">{user?.fullName?.[0] ?? "A"}</span>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok text-xs font-bold text-white">{(user?.fullName ?? "Admin").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-white">{user?.fullName}</p>
+              <p className="truncate text-sm font-semibold text-white">{user?.fullName}</p>
               <p className="text-xs text-white/70">Administrator</p>
             </div>
           </div>
-          <Link href="/dashboard" className="flex min-h-touch items-center gap-3 rounded-md px-3 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white">
+          <Link href="/dashboard" className="sidebar-link flex min-h-touch items-center gap-3 rounded-lg px-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white">
             <LogOut size={16} aria-hidden="true" />
             Back to the app
           </Link>
@@ -915,7 +1000,7 @@ export default function AdminPage() {
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex shrink-0 items-center gap-3 bg-white px-4 py-3 sm:px-6">
+        <header className="flex shrink-0 items-center gap-3 border-b border-rule bg-white px-4 py-3 sm:px-8">
           <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="flex h-11 w-11 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-surface-2 lg:hidden">
             <Menu size={20} aria-hidden="true" />
           </button>
@@ -954,9 +1039,9 @@ export default function AdminPage() {
           </div>
         )}
 
-        <main id="main" className="flex-1 overflow-y-auto">
+        <main id="main" className="flex-1 overflow-y-auto bg-lilac">
           <div className="page-wide">
-            <h1 className="h1">{activeTab?.label ?? "Overview"}</h1>
+            <h1 className="font-hero text-3xl font-bold tracking-tight text-ink sm:text-4xl">{activeTab?.label ?? "Overview"}</h1>
 
       {/* ── Overview ── */}
       {tab === "stats" && stats && (
@@ -964,13 +1049,13 @@ export default function AdminPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {[
               { label: "Total users", value: stats.totalUsers },
-              { label: "Pro subscribers", value: stats.proUsers },
+              { label: "Paid users", value: stats.proUsers },
               { label: "On free trial", value: stats.trialingUsers },
               { label: "Active opportunities", value: stats.totalOpportunities },
             ].map(({ label, value }) => (
               <div key={label} className="case-card p-5">
                 <p className="text-sm text-slate">{label}</p>
-                <p className="font-display text-3xl text-ink mt-1">{value}</p>
+                <p className="font-hero font-bold text-3xl text-ink mt-1">{value}</p>
               </div>
             ))}
           </div>
@@ -978,38 +1063,38 @@ export default function AdminPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="case-card p-5">
               <p className="text-sm text-slate">Stripe revenue (USD)</p>
-              <p className="font-display text-3xl text-ink mt-1">${stats.totalRevenueUSD.toFixed(2)}</p>
+              <p className="font-hero font-bold text-3xl text-ink mt-1">${stats.totalRevenueUSD.toFixed(2)}</p>
             </div>
             <div className="case-card p-5">
               <p className="text-sm text-slate">Paystack revenue</p>
               {stats.paystackRevenue.length > 0 ? (
                 <div className="mt-1 space-y-0.5">
                   {stats.paystackRevenue.map((r) => (
-                    <p key={r.currency} className="font-display text-xl text-ink">
+                    <p key={r.currency} className="font-hero font-bold text-xl text-ink">
                       {r.total.toLocaleString(undefined, { maximumFractionDigits: 0 })} <span className="text-base">{r.currency}</span>
                       <span className="text-xs text-slate font-mono ml-2 align-middle">{r.count}×</span>
                     </p>
                   ))}
                 </div>
               ) : (
-                <p className="font-display text-3xl text-ink mt-1">—</p>
+                <p className="font-hero font-bold text-3xl text-ink mt-1">—</p>
               )}
               <p className="mt-1 text-sm text-slate">{stats.totalPaystackPayments} total payments</p>
             </div>
             <div className="case-card p-5">
               <p className="text-sm text-slate">Applications</p>
-              <p className="font-display text-3xl text-ink mt-1">{stats.totalApplications}</p>
+              <p className="font-hero font-bold text-3xl text-ink mt-1">{stats.totalApplications}</p>
             </div>
             <div className="case-card p-5">
               <p className="text-sm text-slate">Winner celebrations</p>
-              <p className="font-display text-3xl text-ink mt-1">{stats.totalCelebrations}</p>
+              <p className="font-hero font-bold text-3xl text-ink mt-1">{stats.totalCelebrations}</p>
               {stats.pendingCelebrations > 0 && (
                 <p className="text-xs text-warn font-mono mt-1">{stats.pendingCelebrations} pending review</p>
               )}
             </div>
             <div className="case-card p-5">
               <p className="text-sm text-slate">Total referrals</p>
-              <p className="font-display text-3xl text-ink mt-1">{stats.totalReferrals}</p>
+              <p className="font-hero font-bold text-3xl text-ink mt-1">{stats.totalReferrals}</p>
               <p className="mt-1 text-sm text-slate">{stats.rewardedReferrals} rewarded · {stats.totalReferrals - stats.rewardedReferrals} pending</p>
             </div>
           </div>
@@ -1040,14 +1125,14 @@ export default function AdminPage() {
                   ].map(({ label, value }) => (
                     <div key={label} className="case-card p-5">
                       <p className="text-sm text-slate">{label}</p>
-                      <p className="font-display text-3xl text-ink mt-1">{value}</p>
+                      <p className="font-hero font-bold text-3xl text-ink mt-1">{value}</p>
                     </div>
                   ))}
                 </div>
 
                 {/* Sign-ups chart */}
                 <div className="case-card p-6">
-                  <p className="font-display text-lg text-ink mb-4">Weekly sign-ups (last 12 weeks)</p>
+                  <p className="font-hero font-bold text-lg text-ink mb-4">Weekly sign-ups (last 12 weeks)</p>
                   {analytics.signupsByWeek.length === 0 ? (
                     <p className="text-slate text-sm font-mono">No data yet.</p>
                   ) : (
@@ -1068,7 +1153,7 @@ export default function AdminPage() {
 
                 {/* Revenue chart */}
                 <div className="case-card p-6">
-                  <p className="font-display text-lg text-ink mb-1">Weekly Stripe revenue (USD, last 12w)</p>
+                  <p className="font-hero font-bold text-lg text-ink mb-1">Weekly Stripe revenue (USD, last 12w)</p>
                   <p className="text-xs text-slate font-mono mb-4">Total: ${analytics.revenueByWeek.reduce((s, w) => s + w.totalUSD, 0).toFixed(2)}</p>
                   {analytics.revenueByWeek.length === 0 ? (
                     <p className="text-slate text-sm font-mono">No Stripe payments recorded yet.</p>
@@ -1077,7 +1162,7 @@ export default function AdminPage() {
                       {analytics.revenueByWeek.map((w) => (
                         <div key={w._id} className="flex flex-col items-center gap-1 flex-1 min-w-0">
                           <div
-                            className="w-full rounded-sm bg-forest"
+                            className="w-full rounded-sm bg-brand"
                             style={{ height: `${Math.max(4, (w.totalUSD / maxRevenue) * 96)}px` }}
                             title={`${w._id}: $${w.totalUSD.toFixed(2)}`}
                           />
@@ -1091,7 +1176,7 @@ export default function AdminPage() {
                 {/* Booking volume */}
                 {analytics.bookingsByWeek.length > 0 && (
                   <div className="case-card p-6">
-                    <p className="font-display text-lg text-ink mb-4">Weekly coaching bookings</p>
+                    <p className="font-hero font-bold text-lg text-ink mb-4">Weekly coaching bookings</p>
                     <div className="space-y-2">
                       {analytics.bookingsByWeek.map((w) => (
                         <div key={w._id} className="flex items-center gap-3">
@@ -1116,9 +1201,12 @@ export default function AdminPage() {
       )}
 
       {/* ── AI usage ── */}
+      {tab === "access" && <AccessPanel />}
       {tab === "aiusage" && <AiUsagePanel />}
       {tab === "highpotential" && <HighPotentialPanel />}
       {tab === "partners" && <PartnersPanel />}
+      {tab === "awards" && <AwardProofsPanel />}
+      {tab === "reviews" && <CoachReviewsPanel />}
 
       {/* ── Database Health ── */}
       {tab === "database" && (
@@ -1129,7 +1217,7 @@ export default function AdminPage() {
             <>
               {/* Status breakdown */}
               <div>
-                <h2 className="h3 mb-4">Scholarship Status Breakdown</h2>
+                <h2 className="font-hero text-lg font-bold text-ink mb-4">Scholarship Status Breakdown</h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {[
                     { label: "Open now", value: dbHealth.open, tone: "text-ok", hint: "Deadline in future, applications open" },
@@ -1141,13 +1229,13 @@ export default function AdminPage() {
                   ].map(({ label, value, tone, hint }) => (
                     <div key={label} className="case-card p-4">
                       <p className="text-sm text-slate">{label}</p>
-                      <p className={`font-display text-3xl mt-1 ${tone}`}>{value}</p>
+                      <p className={`font-hero font-bold text-3xl mt-1 ${tone}`}>{value}</p>
                       <p className="text-xs text-slate mt-1">{hint}</p>
                     </div>
                   ))}
                 </div>
                 {dbHealth.duplicateTitleGroups > 0 && (
-                  <div className="mt-3 border border-brass/40 bg-brass/5 px-4 py-3">
+                  <div className="mt-3 rounded-xl bg-lilac px-4 py-3">
                     <p className="text-sm text-warn font-mono">
                       {dbHealth.duplicateTitleGroups} duplicate title groups detected, use "Deduplicate" below to clean up.
                     </p>
@@ -1157,7 +1245,7 @@ export default function AdminPage() {
 
               {/* Top countries */}
               <div>
-                <h2 className="font-display text-lg text-ink mb-3">Top Countries in Database</h2>
+                <h2 className="font-hero font-bold text-lg text-ink mb-3">Top Countries in Database</h2>
                 <div className="flex flex-wrap gap-2">
                   {dbHealth.topCountries.map(({ country, count }) => (
                     <span key={country} className="badge">
@@ -1169,7 +1257,7 @@ export default function AdminPage() {
 
               {/* By type */}
               <div>
-                <h2 className="font-display text-lg text-ink mb-3">By Type</h2>
+                <h2 className="font-hero font-bold text-lg text-ink mb-3">By Type</h2>
                 <div className="flex flex-wrap gap-2">
                   {dbHealth.byType.map(({ type, count }) => (
                     <span key={type} className="badge">
@@ -1190,7 +1278,7 @@ export default function AdminPage() {
 
           {/* Quick actions */}
           <div>
-            <h2 className="h3 mb-2">Quick Actions</h2>
+            <h2 className="font-hero text-lg font-bold text-ink mb-2">Quick Actions</h2>
             <p className="text-sm text-slate mb-4">
               Run these to clean up the database. <strong>Fix stale dates</strong> is the most important, it moves
               all past-dated scholarships from "closed" to "TBA" so they appear in searches again.
@@ -1204,7 +1292,7 @@ export default function AdminPage() {
                 </p>
                 <button
                   onClick={handleFixStaleDates}
-                  className="bg-forest text-paper px-4 py-2 text-xs hover:bg-forest-light transition-colors font-mono"
+                  className="btn-brand btn-sm"
                 >
                   Run: Fix stale dates
                 </button>
@@ -1218,7 +1306,7 @@ export default function AdminPage() {
                 </p>
                 <button
                   onClick={handleReactivateInactive}
-                  className="border border-forest text-forest px-4 py-2 text-xs hover:bg-forest hover:text-paper transition-colors font-mono"
+                  className="btn-secondary btn-sm"
                 >
                   Run: Reactivate inactive
                 </button>
@@ -1293,7 +1381,7 @@ export default function AdminPage() {
               </form>
               <div className="flex items-center gap-3 shrink-0">
                 <p className="text-sm text-slate font-mono">{oppTotal} total</p>
-                <button onClick={openNewOpp} className="btn-primary btn-sm">+ New</button>
+                <button onClick={openNewOpp} className="btn-brand btn-sm">+ New</button>
               </div>
             </div>
 
@@ -1333,7 +1421,7 @@ export default function AdminPage() {
 
           {showOppForm && (
             <form onSubmit={handleSaveOpp} className="case-card p-6 mb-6 space-y-4">
-              <h2 className="h3">{editingOpp ? "Edit opportunity" : "New opportunity"}</h2>
+              <h2 className="font-hero text-lg font-bold text-ink">{editingOpp ? "Edit opportunity" : "New opportunity"}</h2>
               <div className="grid sm:grid-cols-2 gap-4 rounded-xl bg-white p-4">
                 <div>
                   <label className="label">Applications Open</label>
@@ -1347,11 +1435,11 @@ export default function AdminPage() {
                 </div>
                 <div className="sm:col-span-2 flex items-center gap-6">
                   <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-                    <input type="checkbox" checked={oppForm.requiresInterview} onChange={(e) => setOppForm((p) => ({ ...p, requiresInterview: e.target.checked }))} className="w-4 h-4 accent-forest" />
+                    <input type="checkbox" checked={oppForm.requiresInterview} onChange={(e) => setOppForm((p) => ({ ...p, requiresInterview: e.target.checked }))} className="w-4 h-4 accent-plum" />
                     Requires interview
                   </label>
                   <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-                    <input type="checkbox" checked={oppForm.isActive} onChange={(e) => setOppForm((p) => ({ ...p, isActive: e.target.checked }))} className="w-4 h-4 accent-forest" />
+                    <input type="checkbox" checked={oppForm.isActive} onChange={(e) => setOppForm((p) => ({ ...p, isActive: e.target.checked }))} className="w-4 h-4 accent-plum" />
                     Active (visible to users)
                   </label>
                 </div>
@@ -1395,7 +1483,7 @@ export default function AdminPage() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-mono uppercase text-slate">Essay Prompts</label>
-                  <button type="button" onClick={() => setEssayPrompts((p) => [...p, { promptId: "", label: "", question: "", maxCharacters: "", maxWords: "", guidance: "" }])} className="text-xs text-forest border border-forest px-2 py-1 hover:bg-forest hover:text-paper transition-colors">+ Add prompt</button>
+                  <button type="button" onClick={() => setEssayPrompts((p) => [...p, { promptId: "", label: "", question: "", maxCharacters: "", maxWords: "", guidance: "" }])} className="btn-secondary btn-sm">+ Add prompt</button>
                 </div>
                 {essayPrompts.length === 0 && <p className="text-sm text-slate">No essay prompts configured.</p>}
                 {essayPrompts.map((p, i) => (
@@ -1416,7 +1504,7 @@ export default function AdminPage() {
               </div>
 
               <div className="flex gap-3">
-                <button type="submit" disabled={saving} className="btn-primary btn-sm">{saving ? "Saving…" : "Save"}</button>
+                <button type="submit" disabled={saving} className="btn-brand btn-sm">{saving ? "Saving…" : "Save"}</button>
                 <button type="button" onClick={() => setShowOppForm(false)} className="btn-secondary">Cancel</button>
               </div>
             </form>
@@ -1445,7 +1533,7 @@ export default function AdminPage() {
                       </p>
                     </div>
                     <div className="flex gap-3 shrink-0">
-                      <button onClick={() => openEditOpp(opp)} className="text-xs text-forest underline">Edit</button>
+                      <button onClick={() => openEditOpp(opp)} className="text-xs text-plum underline">Edit</button>
                       <button onClick={() => handleToggleActive(opp)} className="text-xs text-slate underline">
                         {opp.isActive ? "Deactivate" : "Reactivate"}
                       </button>
@@ -1513,14 +1601,14 @@ export default function AdminPage() {
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap shrink-0">
-                      <span className={`badge ${u.subscription.plan === "pro" ? "badge-brand" : ""}`}>
-                        {u.subscription.status === "trialing" ? "TRIAL" : u.subscription.plan.toUpperCase()}
+                      <span className={`badge ${u.subscription.plan !== "free" ? "badge-brand" : ""}`}>
+                        {u.subscription.status === "trialing" ? "TRIAL" : (u.subscription.plan === "pro" ? "plus" : u.subscription.plan).toUpperCase()}
                       </span>
                       {daysLeft !== null && (
-                        <span className={`text-sm ${daysLeft <= 2 ? "font-semibold text-forest" : "text-slate"}`}>{daysLeft} days left</span>
+                        <span className={`text-sm ${daysLeft <= 2 ? "font-semibold text-plum" : "text-slate"}`}>{daysLeft} days left</span>
                       )}
                       {u.subscription.gateway && <span className="text-sm text-slate">{u.subscription.gateway}</span>}
-                      {usdTotal > 0 && <span className="text-xs font-mono text-forest">${usdTotal.toFixed(2)}</span>}
+                      {usdTotal > 0 && <span className="text-xs font-mono text-plum">${usdTotal.toFixed(2)}</span>}
                       {paystackByCurrency.map((r) => (
                         <span key={r.currency} className="text-xs font-mono text-warn">{r.total.toLocaleString(undefined, { maximumFractionDigits: 0 })} {r.currency}</span>
                       ))}
@@ -1566,7 +1654,7 @@ export default function AdminPage() {
                               </div>
                             ))}
                           </div>
-                          {usdTotal > 0 && <p className="text-xs font-mono text-forest mt-2">Stripe total: ${usdTotal.toFixed(2)}</p>}
+                          {usdTotal > 0 && <p className="text-xs font-mono text-plum mt-2">Stripe total: ${usdTotal.toFixed(2)}</p>}
                           {paystackByCurrency.map((r) => (
                             <p key={r.currency} className="text-xs font-mono text-warn mt-1">
                               Paystack: {r.total.toLocaleString(undefined, { maximumFractionDigits: 0 })} {r.currency} ({r.count}×)
@@ -1615,7 +1703,7 @@ export default function AdminPage() {
                   <button
                     key={s}
                     onClick={() => setCoachStatusFilter(s)}
-                    className={`inline-flex min-h-touch items-center rounded-full px-4 text-sm font-medium capitalize transition-colors ${coachStatusFilter === s ? "bg-navy text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-surface-2"}`}
+                    className={`inline-flex min-h-touch items-center rounded-full px-4 text-sm font-medium capitalize transition-colors ${coachStatusFilter === s ? "bg-plum text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-lilac"}`}
                   >
                     {s}
                   </button>
@@ -1633,6 +1721,8 @@ export default function AdminPage() {
                   coach={coach}
                   onUpdate={(update) => handleCoachUpdate(coach._id, update)}
                   onDelete={() => handleDeleteCoach(coach._id)}
+                  onResendEmail={() => handleResendCoachEmail(coach._id)}
+                  onOpenAwards={() => setTab("awards")}
                 />
               ))}
             </div>
@@ -1788,9 +1878,9 @@ export default function AdminPage() {
                     {c.country && <span className="text-sm text-slate">{c.country}</span>}
                     <span className="text-sm text-slate">{new Date(c.createdAt).toLocaleDateString()}</span>
                     {c.isFeatured && <span className="badge badge-brand">Featured</span>}
-                    {!c.isApproved && <span className="text-xs font-mono bg-slate-100 text-slate px-1.5 py-0.5 rounded">Hidden</span>}
+                    {!c.isApproved && <span className="text-xs font-mono bg-lilac text-plum px-1.5 py-0.5 rounded">Hidden</span>}
                   </div>
-                  <p className="text-xs text-forest font-mono mt-0.5">{c.opportunityTitle}{c.opportunityProvider && ` · ${c.opportunityProvider}`}</p>
+                  <p className="text-xs text-plum font-mono mt-0.5">{c.opportunityTitle}{c.opportunityProvider && ` · ${c.opportunityProvider}`}</p>
                   {c.user && <p className="mt-0.5 text-sm text-slate">User: {c.user.fullName} ({c.user.email})</p>}
                   <p className="text-sm text-ink-soft mt-2 leading-relaxed">{c.message}</p>
                 </div>
@@ -1817,7 +1907,7 @@ export default function AdminPage() {
               <button
                 key={s}
                 onClick={() => { setSubmissionsFilter(s); setSubmissionsPage(1); }}
-                className={`inline-flex min-h-touch items-center rounded-full px-4 text-sm font-medium capitalize transition-colors ${submissionsFilter === s ? "bg-navy text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-surface-2"}`}
+                className={`inline-flex min-h-touch items-center rounded-full px-4 text-sm font-medium capitalize transition-colors ${submissionsFilter === s ? "bg-plum text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-lilac"}`}
               >
                 {s}
               </button>
@@ -1860,7 +1950,7 @@ export default function AdminPage() {
               <button
                 key={s}
                 onClick={() => { setReportsFilter(s); setReportsPage(1); }}
-                className={`inline-flex min-h-touch items-center rounded-full px-4 text-sm font-medium capitalize transition-colors ${reportsFilter === s ? "bg-navy text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-surface-2"}`}
+                className={`inline-flex min-h-touch items-center rounded-full px-4 text-sm font-medium capitalize transition-colors ${reportsFilter === s ? "bg-plum text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-control hover:bg-lilac"}`}
               >
                 {s}
               </button>
@@ -1955,7 +2045,7 @@ function SubmissionCard({
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <p className="mb-1 text-sm text-slate">Official URL</p>
-              <a href={submission.officialUrl} target="_blank" rel="noreferrer" className="text-forest underline text-xs break-all">{submission.officialUrl}</a>
+              <a href={submission.officialUrl} target="_blank" rel="noreferrer" className="text-plum underline text-xs break-all">{submission.officialUrl}</a>
             </div>
             {submission.fundingCoverage && (
               <div>
@@ -2103,7 +2193,7 @@ function ReportCard({
             href={report.opportunityId.officialUrl}
             target="_blank"
             rel="noreferrer"
-            className="text-xs text-forest underline font-mono shrink-0"
+            className="text-xs text-plum underline font-mono shrink-0"
           >
             Official page →
           </a>

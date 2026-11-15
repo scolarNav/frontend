@@ -20,7 +20,7 @@ export function FilePicker({
     <div className="flex flex-wrap items-center gap-3">
       <label
         htmlFor={id}
-        className={`btn-secondary btn-sm cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-forest ${
+        className={`btn-secondary btn-sm cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-plum ${
           disabled ? "pointer-events-none opacity-50" : ""
         }`}
       >

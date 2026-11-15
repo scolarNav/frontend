@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
-import HomeExplorer from "@/components/HomeExplorer";
-import { BrowseLinks } from "@/components/OpportunityListing";
+import GraduatesBand from "@/components/GraduatesBand";
+import HomeBrowse, { PREVIEW_SIZE } from "@/components/HomeBrowse";
+import HomeHero from "@/components/HomeHero";
+import { CvPlanPanel, FourWays } from "@/components/HomeSections";
 import { JsonLd, itemListJsonLd, organizationJsonLd, websiteJsonLd } from "@/lib/jsonld";
 import { parsePage } from "@/lib/listing-route";
-import { fetchOpportunityList, PAGE_SIZE } from "@/lib/opportunities";
+import { fetchOpportunityList } from "@/lib/opportunities";
 import { opportunityPath } from "@/lib/paths";
 import { pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/site";
@@ -28,11 +30,21 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function HomePage({ searchParams }: Props) {
-  // Next drops the query string from a root-URL canonical, so ?page=N cannot self-canonicalize here.
-  // Deeper pages live at /opportunities?page=N instead (see app/opportunities/page.tsx).
+  // Old catalogue pagination links (/?page=N) keep working: deeper pages live at /opportunities?page=N.
   const page = parsePage(searchParams);
   if (page > 1) permanentRedirect(`/opportunities?page=${page}`);
-  const data = await fetchOpportunityList({ excludeType: "incubator", page: 1, limit: PAGE_SIZE }).catch(() => null);
+
+  const [open, all] = await Promise.all([
+    // The API's default order is open first, nearest deadline first, so this is "closing soonest".
+    fetchOpportunityList({ excludeType: "incubator", openOnly: true, page: 1, limit: PREVIEW_SIZE }).catch(() => null),
+    // Only the count is needed, for the hero's "Search N scholarships".
+    fetchOpportunityList({ excludeType: "incubator", page: 1, limit: 1 }).catch(() => null),
+  ]);
+
+  const closingSoon = (open?.opportunities ?? [])
+    .filter((o) => o.deadline && new Date(o.deadline).getTime() > Date.now())
+    .sort((x, y) => new Date(x.deadline!).getTime() - new Date(y.deadline!).getTime())
+    .slice(0, 4);
 
   return (
     <>
@@ -40,11 +52,14 @@ export default async function HomePage({ searchParams }: Props) {
         data={[
           organizationJsonLd(),
           websiteJsonLd(),
-          ...(data ? [itemListJsonLd(data.opportunities.map((o) => ({ name: o.title, path: opportunityPath(o) })))] : []),
+          ...(open ? [itemListJsonLd(open.opportunities.map((o) => ({ name: o.title, path: opportunityPath(o) })))] : []),
         ]}
       />
-      <HomeExplorer initial={data} />
-      <BrowseLinks className="max-w-6xl mx-auto px-4 sm:px-6 mt-14" />
+      <HomeHero closingSoon={closingSoon} total={all?.pagination.total} />
+      <HomeBrowse initial={open} />
+      <CvPlanPanel />
+      <FourWays />
+      <GraduatesBand />
     </>
   );
 }

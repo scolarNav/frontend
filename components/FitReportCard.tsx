@@ -24,7 +24,8 @@ const STATUS: Record<FitRequirement["status"], { label: string; Icon: typeof Cir
 
 function formatDate(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  // Plain dates (YYYY-MM-DD) are read as local midnight; full timestamps are used as they are.
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T00:00:00" : iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Instant, free eligibility check. Computed by the server with plain code, no AI involved. */
@@ -58,9 +59,9 @@ export default function FitReportCard({ opportunityId }: { opportunityId: string
   const e = ELIGIBILITY[report.eligibility];
 
   return (
-    <section className="card card-pad" aria-labelledby="fit-heading">
-      <p className="eyebrow">Free for everyone</p>
-      <h2 id="fit-heading" className="h2 mt-1">Eligibility check</h2>
+    <section className="rounded-3xl bg-white p-6 sm:p-9" aria-labelledby="fit-heading">
+      <p className="text-xs font-semibold uppercase tracking-wider text-brand">Free for everyone</p>
+      <h2 id="fit-heading" className="mt-1 font-hero text-2xl font-bold text-ink sm:text-3xl">Eligibility check</h2>
       <p className="mt-1 max-w-prose text-sm text-slate">Checked instantly against this scholarship&apos;s listed requirements. It does not use AI.</p>
 
       {!hasCv && (
@@ -104,7 +105,7 @@ export default function FitReportCard({ opportunityId }: { opportunityId: string
         </div>
       )}
 
-      <h3 className="h3 mt-6">Fit with your goals</h3>
+      <h3 className="mt-6 font-hero text-lg font-bold text-ink">Fit with your goals</h3>
       <ul className="mt-2 space-y-1.5">
         {report.preferences.map((p) => (
           <li key={p.label} className="text-sm text-ink-soft">
@@ -116,7 +117,7 @@ export default function FitReportCard({ opportunityId }: { opportunityId: string
       </ul>
 
       <details className="mt-6 group">
-        <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-forest">
+        <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-plum">
           Suggested timeline{report.deadline ? ` to the ${formatDate(report.deadline)} deadline` : ""}
         </summary>
         <ol className="mt-2 space-y-2">

@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { hasAiAccess } from "@/lib/plan";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { COUNTRIES } from "@/lib/countries";
+import { COUNTRIES, paymentGateway } from "@/lib/countries";
 import { User, UserProfile } from "@/lib/types";
 import PhotoUpload from "@/components/PhotoUpload";
 import { Alert } from "@/components/ui/States";
 import { CircleCheck, Circle } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { Chip } from "@/components/ui/Chip";
+import EmailSettingsCard from "@/components/EmailSettingsCard";
 
 const STUDY_DESTINATIONS = [
   "United Kingdom", "Germany", "Canada", "Sweden", "Netherlands",
@@ -33,6 +34,12 @@ const STUDY_FIELDS = [
 const DEGREE_LEVELS = [
   "Undergraduate", "Master's", "PhD", "Postdoc", "Professional", "Not sure yet",
 ];
+
+// Portal look (Nov 2026): white rounded cards on lilac, Bricolage headings, outlined secondary buttons.
+const CARD = "rounded-3xl bg-white p-6 sm:px-10 sm:py-9";
+const CARD_TITLE = "font-hero text-lg font-bold text-ink sm:text-xl";
+const OUTLINE_BTN =
+  "inline-flex min-h-touch shrink-0 items-center justify-center rounded-xl px-5 font-button text-sm text-ink ring-1 ring-inset ring-ink transition-colors hover:bg-lilac sm:text-base";
 
 const MONTH_YEARS: string[] = [];
 (function () {
@@ -249,7 +256,8 @@ export default function ProfilePage() {
   if (authLoading) return <SkeletonPage variant="form" />;
   if (!user) return null;
 
-  const isPro = user.subscription?.plan === "pro" && user.subscription?.status === "active";
+  const isPro = hasAiAccess(user);
+  const planName = user.entitlements?.planName ?? "Free";
   const countryName = COUNTRIES.find((c) => c.code === user.country)?.name;
   const steps = completionSteps(user);
   const doneCount = steps.filter((s) => s.done).length;
@@ -274,39 +282,40 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="page-narrow">
-      <PageHeader
-        eyebrow="Account"
-        title="Profile"
-        description="A complete profile means more tailored results across every feature."
-      />
+    <div className="light-fields ink-fields min-h-screen bg-lilac px-4 py-10 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-4xl">
+      <header className="mb-10 font-hero">
+        <p className="text-base text-ink-soft">Account</p>
+        <h1 className="mt-1 text-5xl font-bold leading-none tracking-tight text-ink sm:text-7xl">Profile</h1>
+        <p className="mt-4 text-sm text-ink-soft sm:text-base">A complete profile means more tailored results across every feature.</p>
+      </header>
 
-      <div className="space-y-6">
+      <div className="space-y-8">
         {/* Identity and completeness */}
-        <section className="card card-pad">
-          <div className="flex items-center gap-5">
-            <PhotoUpload currentUrl={user.photoUrl} onChange={handlePhotoChange} size={80} />
-            <div className="min-w-0">
-              <p className="h3 truncate">{user.fullName}</p>
-              <p className="truncate text-sm text-slate">{user.email}</p>
+        <section className={CARD}>
+          <div className="flex items-start justify-between gap-5">
+            <div className="min-w-0 pt-2">
+              <p className="break-words font-hero text-lg font-bold leading-snug text-ink sm:text-xl">{user.fullName}</p>
+              <p className="mt-1 break-all text-base text-slate">{user.email}</p>
             </div>
+            <PhotoUpload currentUrl={user.photoUrl} onChange={handlePhotoChange} size={72} compact />
           </div>
 
           <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-semibold text-ink">Profile completeness</p>
-              <span className="text-sm font-semibold text-forest">{completionPct}%</span>
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <p className="text-base text-ink">Profile completeness</p>
+              <span className="text-base font-semibold text-brand">{completionPct}%</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={completionPct} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completeness">
-              <div className="h-full rounded-full bg-forest transition-all duration-500" style={{ width: `${completionPct}%` }} />
+            <div className="h-3 overflow-hidden rounded-full bg-rule" role="progressbar" aria-valuenow={completionPct} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completeness">
+              <div className="h-full rounded-full bg-brand transition-all duration-500" style={{ width: `${completionPct}%` }} />
             </div>
-            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+            <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
               {steps.map(({ label, done }) => (
                 <li key={label} className="flex items-center gap-2 text-sm">
                   {done ? (
                     <CircleCheck size={16} className="shrink-0 text-ok" aria-hidden="true" />
                   ) : (
-                    <Circle size={16} className="shrink-0 text-control" aria-hidden="true" />
+                    <Circle size={16} className="shrink-0 text-rule-strong" aria-hidden="true" />
                   )}
                   <span className={done ? "text-ink-soft" : "text-slate"}>
                     {label}
@@ -319,28 +328,28 @@ export default function ProfilePage() {
         </section>
 
         {/* Plan */}
-        <section className="card card-pad flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl bg-white p-6 sm:flex-row sm:items-center sm:px-10 sm:py-7">
           <div>
-            <p className="eyebrow">Plan</p>
-            <p className="mt-1 font-semibold text-ink">
-              {isPro ? "Pro" : "Free"}
+            <p className="text-base text-slate">Plan</p>
+            <p className="mt-1 font-hero text-lg font-bold text-ink">
+              {planName}
               {isPro && user.subscription.currentPeriodEnd && (
-                <span className="ml-2 text-sm font-normal text-slate">
-                  renews {new Date(user.subscription.currentPeriodEnd).toLocaleDateString()}
+                <span className="ml-2 font-sans text-base font-normal text-slate">
+                  renews {new Date(user.subscription.currentPeriodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                 </span>
               )}
             </p>
           </div>
           {isPro ? (
-            <Link href="/pricing" className="btn-secondary">Manage billing</Link>
+            <Link href="/billing" className={OUTLINE_BTN}>Manage billing</Link>
           ) : (
-            <Link href="/pricing" className="btn-primary">Upgrade to Pro</Link>
+            <Link href="/billing" className="btn-brand">See plans</Link>
           )}
         </section>
 
         {/* Personal details */}
-        <form onSubmit={handleSaveProfile} className="card card-pad space-y-5">
-          <h2 className="h3">Personal details</h2>
+        <form onSubmit={handleSaveProfile} className={`${CARD} space-y-6`}>
+          <h2 className={CARD_TITLE}>Personal details</h2>
 
           <div>
             <label htmlFor="p-name" className="label">Full name</label>
@@ -361,20 +370,20 @@ export default function ProfilePage() {
             </select>
             {countryName && (
               <p className="help">
-                Payment: {user.subscription?.gateway === "paystack" ? "Paystack" : country ? "Stripe" : "not set"} · {countryName}
+                Payment: {paymentGateway({ ...user, country }) === "paystack" ? "Paystack" : "Stripe"} · {countryName}
               </p>
             )}
           </div>
           {profileMsg && msgBox(profileMsg)}
-          <button type="submit" disabled={savingProfile} aria-busy={savingProfile} className="btn-primary">
+          <button type="submit" disabled={savingProfile} aria-busy={savingProfile} className="btn-brand min-w-40 rounded-xl">
             {savingProfile ? "Saving" : "Save details"}
           </button>
         </form>
 
         {/* Study goals */}
-        <form onSubmit={handleSaveGoals} className="card card-pad space-y-6">
+        <form onSubmit={handleSaveGoals} className={`${CARD} space-y-7`}>
           <div>
-            <h2 className="h3">Study goals</h2>
+            <h2 className={CARD_TITLE}>Study goals</h2>
             <p className="help">Used to tailor your roadmap, readiness score and mentor answers.</p>
           </div>
 
@@ -433,15 +442,15 @@ export default function ProfilePage() {
           </div>
 
           {goalsMsg && msgBox(goalsMsg)}
-          <button type="submit" disabled={savingGoals} aria-busy={savingGoals} className="btn-primary">
+          <button type="submit" disabled={savingGoals} aria-busy={savingGoals} className="btn-brand min-w-40 rounded-xl">
             {savingGoals ? "Saving" : "Save study goals"}
           </button>
         </form>
 
         {/* Test scores */}
-        <form onSubmit={handleSaveScores} className="card card-pad space-y-5">
+        <form onSubmit={handleSaveScores} className={`${CARD} space-y-6`}>
           <div>
-            <h2 className="h3">Test scores</h2>
+            <h2 className={CARD_TITLE}>Test scores</h2>
             <p className="help">Leave blank if you have not taken a test yet. Used for your readiness score and mentor advice.</p>
           </div>
 
@@ -466,19 +475,21 @@ export default function ProfilePage() {
           </div>
 
           {scoresMsg && msgBox(scoresMsg)}
-          <button type="submit" disabled={savingScores} aria-busy={savingScores} className="btn-primary">
+          <button type="submit" disabled={savingScores} aria-busy={savingScores} className="btn-brand min-w-40 rounded-xl">
             {savingScores ? "Saving" : "Save test scores"}
           </button>
         </form>
 
+        <EmailSettingsCard className={CARD} />
+
         {/* CV */}
-        <section className="card card-pad">
+        <section className={CARD}>
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
             <div>
-              <h2 className="h3">Your CV</h2>
+              <h2 className={CARD_TITLE}>Your CV</h2>
               <p className="help">Your CV gives the richest context: education, experience, skills and languages. It is used across all features.</p>
             </div>
-            <Link href="/cv" className="btn-secondary shrink-0">
+            <Link href="/cv" className={OUTLINE_BTN}>
               {user.cvData ? "Update CV" : "Upload CV"}
             </Link>
           </div>
@@ -493,8 +504,8 @@ export default function ProfilePage() {
         </section>
 
         {/* Security */}
-        <form onSubmit={handleChangePassword} className="card card-pad space-y-5">
-          <h2 className="h3">Change password</h2>
+        <form onSubmit={handleChangePassword} className={`${CARD} space-y-6`}>
+          <h2 className={CARD_TITLE}>Change password</h2>
           <div>
             <label htmlFor="pw-current" className="label">Current password</label>
             <input id="pw-current" type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="input" />
@@ -504,24 +515,24 @@ export default function ProfilePage() {
             <input id="pw-new" type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="input" placeholder="At least 8 characters" />
           </div>
           {passwordMsg && msgBox(passwordMsg)}
-          <button type="submit" disabled={savingPassword} aria-busy={savingPassword} className="btn-primary">
+          <button type="submit" disabled={savingPassword} aria-busy={savingPassword} className="btn-brand min-w-40 rounded-xl">
             {savingPassword ? "Updating" : "Update password"}
           </button>
         </form>
 
         {/* Danger zone */}
-        <section className="card card-pad">
-          <h2 className="h3 text-danger">Delete account</h2>
+        <section className={CARD}>
+          <h2 className={`${CARD_TITLE} !text-danger`}>Delete account</h2>
           <p className="help max-w-prose">
             Deleting your account permanently removes your profile, CV, applications and all associated data. This cannot be undone.
           </p>
 
           {!showDeleteZone ? (
-            <button type="button" onClick={() => setShowDeleteZone(true)} className="btn-secondary mt-4 text-danger">
+            <button type="button" onClick={() => setShowDeleteZone(true)} className="btn-secondary mt-5 rounded-xl text-danger">
               Delete my account
             </button>
           ) : (
-            <form onSubmit={handleDeleteAccount} className="mt-5 space-y-5 rounded-lg bg-danger-soft p-5">
+            <form onSubmit={handleDeleteAccount} className="mt-5 space-y-5 rounded-2xl bg-danger-soft p-5 sm:p-6">
               <p className="text-sm font-semibold text-ink">Confirm account deletion</p>
 
               <div>
@@ -555,6 +566,7 @@ export default function ProfilePage() {
             </form>
           )}
         </section>
+      </div>
       </div>
     </div>
   );

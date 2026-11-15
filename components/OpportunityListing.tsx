@@ -12,7 +12,7 @@ import type { Opportunity } from "@/lib/types";
 /** Crawlable facet links: every listing page links to every other facet. */
 export function BrowseLinks({ className = "" }: { className?: string }) {
   const chip =
-    "inline-flex items-center min-h-touch rounded-full bg-white px-4 text-sm text-ink-soft hover:text-forest transition-colors";
+    "inline-flex items-center min-h-touch rounded-full px-4 text-sm text-ink-soft ring-1 ring-inset ring-control transition-colors hover:bg-lilac hover:text-plum";
   const groups = [
     { title: "By type", items: OPPORTUNITY_TYPES.map((t) => ({ href: `/opportunities/type/${t.slug}`, label: t.plural })) },
     { title: "By level", items: DEGREE_LEVELS.map((l) => ({ href: `/opportunities/level/${l.slug}`, label: l.label })) },
@@ -20,7 +20,7 @@ export function BrowseLinks({ className = "" }: { className?: string }) {
   ];
   return (
     <nav aria-label="Browse opportunities" className={className}>
-      <h2 className="font-display text-2xl text-ink">Browse by category</h2>
+      <h2 className="font-hero text-2xl font-bold tracking-tight text-ink sm:text-3xl">Browse by category</h2>
       <div className="mt-6 space-y-8">
         {groups.map((g) => (
           <div key={g.title}>

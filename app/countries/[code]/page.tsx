@@ -1,25 +1,61 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Check, ChevronRight } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import CountryPhoto from "@/components/CountryPhoto";
 import { JsonLd, breadcrumbJsonLd, type Crumb } from "@/lib/jsonld";
 import { fetchCountryGuide } from "@/lib/opportunities";
 import { pageMetadata } from "@/lib/seo";
 import { countryByValue } from "@/lib/taxonomy";
 import { countryMedia } from "@/lib/country-media";
-import CountryFlag from "@/components/CountryFlag";
-import CountryPhoto from "@/components/CountryPhoto";
-import { Check, GraduationCap, Minus, Plus } from "lucide-react";
+import type { CountryGuide } from "@/lib/types";
 
 export const revalidate = 3600;
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** "IELTS Academic (min 6.5)" -> "IELTS", "DELF/DALF B2+ for ..." -> "DELF/DALF". */
+const testName = (t: string) => t.split(/\s+/)[0];
+
+/** "September" -> "Sep", "January/February" -> "Jan/Feb". */
+const shortMonths = (m: string) => m.replace(/[A-Za-z]+/g, (w) => w.slice(0, 3));
+
+function Section({
+  id,
+  eyebrow,
+  title,
+  intro,
+  children,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  intro?: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <section>
-      <h2 className="h2 mb-4">{title}</h2>
+    <section aria-labelledby={id} className="mt-20 sm:mt-24">
+      <p className="text-xs font-semibold text-slate">{eyebrow}</p>
+      <h2 id={id} className="mt-2 max-w-3xl font-hero text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">
+        {title}
+      </h2>
+      {intro && <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">{intro}</p>}
       {children}
     </section>
   );
+}
+
+/**
+ * Four steps that hold for every student visa. The language step uses the country's own tests, and the
+ * country's visa paragraph sits under the section heading for the specifics.
+ */
+function visaSteps(g: CountryGuide) {
+  const tests = g.commonLanguageTests.slice(0, 2).join(". ");
+  return [
+    { title: "Get your offer", body: `Accept a place at a university in ${g.name}. Its acceptance letter starts your visa application.` },
+    { title: "Prove your language", body: g.requiresLanguageTest ? `${tests}.` : `Not always required. ${tests}.` },
+    { title: "Show your funds", body: `Evidence you can cover fees and living costs, around $${g.avgMonthlyExpensesUSD.toLocaleString("en-US")} a month.` },
+    { title: "Apply and wait", body: "Submit your student visa application with these documents, then wait for the decision." },
+  ];
 }
 
 export async function generateMetadata({ params }: { params: { code: string } }): Promise<Metadata> {
@@ -37,148 +73,154 @@ export default async function CountryDetailPage({ params }: { params: { code: st
   if (!guide) notFound();
 
   const photos = countryMedia(guide.code)?.photos ?? [];
+  const hero = photos[0];
   const listing = countryByValue(guide.name);
-  const browseHref = listing ? `/opportunities/country/${listing.slug}` : "/";
+  const browseHref = listing ? `/opportunities/country/${listing.slug}` : "/discover";
   const crumbs: Crumb[] = [
     { name: "Home", path: "/" },
     { name: "Country guides", path: "/countries" },
     { name: guide.name, path: `/countries/${guide.code}` },
   ];
 
+  const facts = [
+    { value: `$${guide.avgMonthlyExpensesUSD.toLocaleString("en-US")}`, label: "Average per month" },
+    guide.requiresLanguageTest && guide.commonLanguageTests[0]
+      ? { value: testName(guide.commonLanguageTests[0]), label: "Language test required" }
+      : { value: "Not always", label: "Language test needed" },
+    { value: String(guide.intakeMonths.length), label: guide.intakeMonths.length === 1 ? "Intake a year" : "Intakes a year" },
+    { value: guide.intakeMonths.map(shortMonths).join(" · "), label: "Intake months" },
+  ];
+
   return (
     <>
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
-      <div className="page-narrow">
-        <Breadcrumbs crumbs={crumbs} />
 
-        <header className="mb-10">
-          {photos[0] && <CountryPhoto photo={photos[0]} country={guide.name} priority className="mb-6 aspect-[2/1]" />}
-          <div className="flex items-center gap-4">
-            <CountryFlag code={guide.code} name={guide.name} className="h-10 w-[3.75rem]" />
-            <div>
-              <p className="eyebrow">Applications in {guide.applicationLanguage}</p>
-              <h1 className="h1">{guide.name}</h1>
+      {/* Hero: the country's lead photo under a plum wash. */}
+      <section className="relative bg-plum bg-gradient-to-b from-plum to-[#231924] text-white">
+        {hero && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={hero.src}
+            alt=""
+            width={1280}
+            height={720}
+            loading="eager"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        <div aria-hidden="true" className="absolute inset-0 bg-plum/90" />
+
+        <div className="relative mx-auto w-full max-w-6xl px-4 pb-28 pt-12 sm:px-6 sm:pb-32 sm:pt-16">
+          <Breadcrumbs crumbs={crumbs} onDark />
+          <h1 className="mt-6 font-hero text-5xl font-bold leading-none tracking-tight text-white sm:text-6xl">{guide.name}</h1>
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">{guide.tagline}.</p>
+          {hero && (
+            <p className="mt-8 text-xs text-white/60">
+              {hero.place} ·{" "}
+              <a href={hero.source} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:text-white hover:underline focus-visible:outline-white">
+                Photo: {hero.author}, {hero.license}
+              </a>
+            </p>
+          )}
+        </div>
+      </section>
+
+      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
+        {/* Quick facts, overlapping the hero */}
+        <dl className="relative z-10 -mt-14 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {facts.map((f) => (
+            <div key={f.label} className="flex flex-col-reverse rounded-xl bg-white p-5 shadow-raised ring-1 ring-rule">
+              <dt className="mt-1 text-xs text-slate">{f.label}</dt>
+              <dd className="font-hero text-2xl font-bold leading-tight text-ink sm:text-3xl">{f.value}</dd>
             </div>
-          </div>
-          <p className="lead mt-4">{guide.tagline}</p>
-        </header>
-
-        {/* Quick facts */}
-        <dl className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="card p-4 text-center">
-            <dd className="font-display text-2xl text-ink">${guide.avgMonthlyExpensesUSD.toLocaleString()}</dd>
-            <dt className="mt-1 text-sm text-slate">Average per month</dt>
-          </div>
-          <div className="card p-4 text-center">
-            <dd className="font-display text-2xl text-ink">{guide.requiresLanguageTest ? "Yes" : "No"}</dd>
-            <dt className="mt-1 text-sm text-slate">Language test required</dt>
-          </div>
-          <div className="card p-4 text-center">
-            <dd className="font-display text-2xl text-ink">{guide.intakeMonths.length}</dd>
-            <dt className="mt-1 text-sm text-slate">Intakes a year</dt>
-          </div>
-          <div className="card p-4 text-center">
-            <dd className="font-display text-lg leading-tight text-ink">{guide.intakeMonths.join(", ")}</dd>
-            <dt className="mt-1 text-sm text-slate">Intake months</dt>
-          </div>
+          ))}
         </dl>
 
-        <div className="space-y-10">
-          <Section title="Overview">
-            <p className="max-w-prose leading-relaxed text-ink-soft">{guide.overview}</p>
-            {photos[1] && <div className="mt-6"><CountryPhoto photo={photos[1]} country={guide.name} /></div>}
-          </Section>
+        <Section id="overview" eyebrow="Overview" title={guide.overviewHeadline ?? `What studying in ${guide.name} looks like.`} intro={guide.overview}>
+          {photos[1] && <div className="mt-8"><CountryPhoto photo={photos[1]} country={guide.name} className="h-56 rounded-2xl sm:h-72" /></div>}
+        </Section>
 
-          <Section title="Scholarship culture">
-            <p className="max-w-prose leading-relaxed text-ink-soft">{guide.scholarshipCulture}</p>
-            {guide.popularScholarships.length > 0 && (
-              <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-ink">Key scholarships</h3>
-                <ul className="flex flex-wrap gap-2">
-                  {guide.popularScholarships.map((s) => (
-                    <li key={s} className="badge text-sm">{s}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Section>
+        <Section id="scholarships" eyebrow="Scholarship culture" title="Where the funding comes from." intro={guide.scholarshipCulture}>
+          {guide.popularScholarships.length > 0 && (
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Key scholarships">
+              {guide.popularScholarships.map((s) => (
+                <li key={s} className="rounded-full bg-lilac px-3 py-1.5 text-sm font-semibold text-plum">{s}</li>
+              ))}
+            </ul>
+          )}
+        </Section>
 
-          <Section title="Cost of living">
-            <p className="max-w-prose leading-relaxed text-ink-soft">{guide.livingCosts}</p>
-            {photos[2] && <div className="mt-6"><CountryPhoto photo={photos[2]} country={guide.name} /></div>}
-          </Section>
+        <Section id="costs" eyebrow="Cost of living" title="Build your own budget." intro={guide.livingCosts}>
+          {photos[2] && <div className="mt-8"><CountryPhoto photo={photos[2]} country={guide.name} className="h-56 rounded-2xl sm:h-72" /></div>}
+        </Section>
 
-          <Section title="Visa process">
-            <p className="max-w-prose leading-relaxed text-ink-soft">{guide.visaProcess}</p>
-            {guide.requiresLanguageTest && (
-              <div className="card card-pad mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-ink">Required language tests</h3>
-                <ul className="space-y-1.5">
-                  {guide.commonLanguageTests.map((t) => (
-                    <li key={t} className="flex gap-2 text-sm text-ink-soft">
-                      <Check size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Section>
+        <Section id="visa" eyebrow="Visa process" title="Four steps to the student visa." intro={guide.visaProcess}>
+          <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {visaSteps(guide).map((s, i) => (
+              <li key={s.title} className="rounded-2xl bg-lilac p-5">
+                <span aria-hidden="true" className="font-hero text-3xl font-bold leading-none text-brand-deep">{i + 1}</span>
+                <h3 className="mt-4 font-hero text-base font-semibold text-ink">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </Section>
 
-          <Section title="Top universities">
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {guide.topUniversities.map((u) => (
-                <li key={u} className="flex gap-2 text-sm text-ink-soft">
-                  <GraduationCap size={16} className="mt-0.5 shrink-0 text-forest" aria-hidden="true" />
-                  {u}
+        {guide.topUniversities.length > 0 && (
+          <Section id="universities" eyebrow="Top universities" title="Names that carry weight.">
+            <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {guide.topUniversities.map((u, i) => (
+                <li key={u} className="rounded-2xl bg-lilac p-5">
+                  <span aria-hidden="true" className="font-hero text-3xl font-bold leading-none text-brand-deep">{i + 1}</span>
+                  <h3 className="mt-4 font-hero text-base font-semibold text-ink">{u}</h3>
                 </li>
               ))}
-            </ul>
+            </ol>
           </Section>
+        )}
 
-          <Section title="Best for">
-            <ul className="flex flex-wrap gap-2">
+        {guide.bestFor.length > 0 && (
+          <section aria-labelledby="best-for" className="mt-14">
+            <h2 id="best-for" className="text-xs font-semibold text-slate">Best for</h2>
+            <ul className="mt-3 flex flex-wrap gap-2">
               {guide.bestFor.map((b) => (
-                <li key={b} className="badge text-sm">{b}</li>
+                <li key={b} className="rounded-full px-4 py-1.5 text-sm text-ink-soft ring-1 ring-inset ring-control">{b}</li>
               ))}
             </ul>
-          </Section>
+          </section>
+        )}
 
-          <Section title="Honest assessment">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="card card-pad">
-                <h3 className="mb-3 text-sm font-semibold text-ok">Why students choose {guide.name}</h3>
-                <ul className="space-y-2">
-                  {guide.pros.map((p) => (
-                    <li key={p} className="flex gap-2 text-sm text-ink-soft">
-                      <Plus size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="card card-pad">
-                <h3 className="mb-3 text-sm font-semibold text-danger">What to prepare for</h3>
-                <ul className="space-y-2">
-                  {guide.cons.map((c) => (
-                    <li key={c} className="flex gap-2 text-sm text-ink-soft">
-                      <Minus size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
-                      {c}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        <Section id="assessment" eyebrow="Honest assessment" title="The good, and the real talk.">
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl bg-lilac p-6 sm:p-8">
+              <h3 className="font-hero text-xl font-semibold text-ink sm:text-2xl">Why students choose {guide.name}</h3>
+              <ul className="mt-5 space-y-3">
+                {guide.pros.map((p) => (
+                  <li key={p} className="flex gap-3 text-sm leading-relaxed text-ink-soft">
+                    <Check size={18} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </Section>
-        </div>
+            <div className="rounded-2xl bg-lilac p-6 sm:p-8">
+              <h3 className="font-hero text-xl font-semibold text-ink sm:text-2xl">What to prepare for</h3>
+              <ul className="mt-5 space-y-3">
+                {guide.cons.map((c) => (
+                  <li key={c} className="flex gap-3 text-sm leading-relaxed text-ink-soft">
+                    <ChevronRight size={18} className="mt-0.5 shrink-0 text-brand-deep" aria-hidden="true" />
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </Section>
 
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Link href={browseHref} className="btn-primary">
-            Browse {guide.name} scholarships
-          </Link>
-          <Link href="/mentor" className="btn-secondary">
-            Ask your mentor about {guide.name}
-          </Link>
+        <div className="mt-14 flex flex-wrap gap-3">
+          <Link href={browseHref} className="btn-brand">Browse {guide.name} scholarships</Link>
+          <Link href="/mentor" className="btn-secondary">Ask your mentor about {guide.name}</Link>
         </div>
       </div>
     </>

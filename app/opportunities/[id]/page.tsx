@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { CircleSlash } from "lucide-react";
 import OpportunityDetail from "./OpportunityDetail";
-import Breadcrumbs from "@/components/Breadcrumbs";
 import OpportunityCard from "@/components/OpportunityCard";
 import { JsonLd, breadcrumbJsonLd, type Crumb } from "@/lib/jsonld";
 import { opportunityJsonLd } from "@/lib/opportunity-schema";
@@ -93,44 +91,33 @@ export default async function OpportunityPage({ params }: { params: { id: string
     <>
       <JsonLd data={[opportunityJsonLd(opp, path), breadcrumbJsonLd(crumbs)]} />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10">
-        <Breadcrumbs crumbs={crumbs} />
-        {closed && opp.deadline && (
-          <div role="status" className="flex items-start gap-3 rounded-lg bg-white p-4 text-sm text-ink-soft">
-            <CircleSlash size={18} className="mt-0.5 shrink-0 text-slate" aria-hidden="true" />
-            <p>
-            <strong className="text-ink">This opportunity closed on {formatDate(opp.deadline)}.</strong>{" "}
-            Applications for this cycle are no longer open. Many programmes reopen every year, so you can save it to be ready,
-            or see similar opportunities that are open now below.
+      {/* Breadcrumbs, the closed notice and the hero all live in OpportunityDetail. */}
+      <div className="bg-lilac pb-16">
+        <OpportunityDetail initial={opp} crumbs={crumbs} />
+
+        <aside aria-labelledby="related-heading" className="mx-auto mt-16 w-full max-w-6xl px-4 sm:px-6">
+          <h2 id="related-heading" className="font-hero text-2xl font-bold text-ink sm:text-3xl">
+            {closed ? "Similar opportunities that are open now" : "More opportunities like this"}
+          </h2>
+
+          <ul className="mt-5 flex flex-wrap gap-2">
+            {type && <li><Link href={`/opportunities/type/${type.slug}`} className="inline-flex min-h-touch items-center rounded-full bg-white px-4 text-sm font-semibold text-plum ring-1 ring-inset ring-rule transition-colors hover:ring-plum">All {type.plural.toLowerCase()}</Link></li>}
+            {country && <li><Link href={`/opportunities/country/${country.slug}`} className="inline-flex min-h-touch items-center rounded-full bg-white px-4 text-sm font-semibold text-plum ring-1 ring-inset ring-rule transition-colors hover:ring-plum">Opportunities in {country.label}</Link></li>}
+            {level && <li><Link href={`/opportunities/level/${level.slug}`} className="inline-flex min-h-touch items-center rounded-full bg-white px-4 text-sm font-semibold text-plum ring-1 ring-inset ring-rule transition-colors hover:ring-plum">{level.label} opportunities</Link></li>}
+            {guide && <li><Link href={`/countries/${guide.code}`} className="inline-flex min-h-touch items-center rounded-full bg-white px-4 text-sm font-semibold text-plum ring-1 ring-inset ring-rule transition-colors hover:ring-plum">Study in {guide.name}: country guide</Link></li>}
+          </ul>
+
+          {related.length > 0 ? (
+            <ul className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {related.map((o) => <li key={o._id}><OpportunityCard opportunity={o} variant="portal" /></li>)}
+            </ul>
+          ) : (
+            <p className="mt-6 text-sm text-slate">
+              No similar open opportunities right now. <Link href="/discover" className="font-semibold text-plum underline">Browse the full catalogue</Link>.
             </p>
-          </div>
-        )}
+          )}
+        </aside>
       </div>
-
-      <OpportunityDetail initial={opp} />
-
-      <aside aria-label="Related opportunities" className="max-w-5xl mx-auto px-4 sm:px-6 pb-8 pt-4">
-        <h2 className="font-display text-xl sm:text-2xl text-ink">
-          {closed ? "Similar opportunities that are open now" : "More opportunities like this"}
-        </h2>
-
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {type && <li><Link href={`/opportunities/type/${type.slug}`} className="inline-flex items-center min-h-touch rounded-full bg-white px-4 text-sm font-medium text-forest hover:bg-surface transition-colors">All {type.plural.toLowerCase()}</Link></li>}
-          {country && <li><Link href={`/opportunities/country/${country.slug}`} className="inline-flex items-center min-h-touch rounded-full bg-white px-4 text-sm font-medium text-forest hover:bg-surface transition-colors">Opportunities in {country.label}</Link></li>}
-          {level && <li><Link href={`/opportunities/level/${level.slug}`} className="inline-flex items-center min-h-touch rounded-full bg-white px-4 text-sm font-medium text-forest hover:bg-surface transition-colors">{level.label} opportunities</Link></li>}
-          {guide && <li><Link href={`/countries/${guide.code}`} className="inline-flex items-center min-h-touch rounded-full bg-white px-4 text-sm font-medium text-forest hover:bg-surface transition-colors">Study in {guide.name}: country guide</Link></li>}
-        </ul>
-
-        {related.length > 0 ? (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            {related.map((o) => <OpportunityCard key={o._id} opportunity={o} variant="compact" />)}
-          </div>
-        ) : (
-          <p className="mt-4 text-sm text-slate">
-            No similar open opportunities right now. <Link href="/" className="text-forest underline">Browse the full catalogue</Link>.
-          </p>
-        )}
-      </aside>
     </>
   );
 }

@@ -8,7 +8,7 @@ export function BrandMark({ size }: { size: number }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "#1a2d45",
+        background: "#FF6600",
         borderRadius: size * 0.22,
         position: "relative",
       }}
@@ -22,7 +22,7 @@ export function BrandMark({ size }: { size: number }) {
           width: size * 0.17,
           height: size * 0.17,
           borderRadius: size,
-          background: "#b8501f",
+          background: "#3A0B3D",
         }}
       />
     </div>

@@ -228,7 +228,7 @@ function PartnerDialog({ partner, onClose, onSaved }: { partner: AdminPartner | 
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex min-h-touch items-center gap-3 text-sm font-medium text-ink">
-            <input type="checkbox" checked={d.featured} onChange={(e) => set("featured", e.target.checked)} className="h-5 w-5 accent-forest" />
+            <input type="checkbox" checked={d.featured} onChange={(e) => set("featured", e.target.checked)} className="h-5 w-5 accent-plum" />
             Feature at the top
           </label>
           <div>
@@ -238,7 +238,7 @@ function PartnerDialog({ partner, onClose, onSaved }: { partner: AdminPartner | 
         </div>
 
         {error && <Alert variant="danger">{error}</Alert>}
-        <button type="submit" disabled={saving} aria-busy={saving} className="btn-primary btn-block">
+        <button type="submit" disabled={saving} aria-busy={saving} className="btn-brand btn-block">
           {saving ? "Saving" : partner ? "Save changes" : "Add partner"}
         </button>
       </form>
@@ -300,13 +300,13 @@ export default function PartnersPanel() {
           <p id="partners-list" className="max-w-xl text-sm text-slate">
             Language test prep centres and test providers shown to students who need a test. Only active partners appear.
           </p>
-          <button type="button" onClick={() => setEditing("new")} className="btn-primary">Add partner</button>
+          <button type="button" onClick={() => setEditing("new")} className="btn-brand">Add partner</button>
         </div>
 
         {error && <Alert variant="danger" className="mb-4">{error}</Alert>}
 
         {partners.length === 0 ? (
-          <EmptyState title="No partners yet" description="Add your first prep centre or test provider. Students will see it once you set it to active." action={<button type="button" onClick={() => setEditing("new")} className="btn-primary">Add partner</button>} />
+          <EmptyState title="No partners yet" description="Add your first prep centre or test provider. Students will see it once you set it to active." action={<button type="button" onClick={() => setEditing("new")} className="btn-brand">Add partner</button>} />
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -350,7 +350,7 @@ export default function PartnersPanel() {
 
       <section aria-labelledby="partners-report" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="partners-report" className="h3">Clicks and conversions</h2>
+          <h2 id="partners-report" className="font-hero text-lg font-bold text-ink">Clicks and conversions</h2>
           <div role="group" aria-label="Period" className="flex gap-2">
             {[30, 90, 365].map((p) => (
               <button
@@ -358,7 +358,7 @@ export default function PartnersPanel() {
                 type="button"
                 aria-pressed={days === p}
                 onClick={() => setDays(p)}
-                className={`min-h-touch rounded-md px-4 text-sm font-semibold transition-colors duration-150 ${days === p ? "bg-navy text-white" : "bg-white text-ink-soft hover:bg-surface-2"}`}
+                className={`min-h-touch rounded-md px-4 text-sm font-semibold transition-colors duration-150 ${days === p ? "bg-plum text-white" : "bg-white text-ink-soft hover:bg-lilac"}`}
               >
                 {p} days
               </button>

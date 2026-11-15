@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { api, setToken, clearToken } from "./api";
+import { readGeoCountry } from "./geo";
+import { api, setToken, clearToken, isEarlyAccessError } from "./api";
 import { User } from "./types";
 
 interface AuthContextValue {
@@ -24,7 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const data = await api.get<{ user: User }>("/auth/me");
       setUser(data.user);
-    } catch {
+    } catch (err) {
+      // Invite-only and this account is not on the list: drop the saved session so pages show the public view.
+      if (isEarlyAccessError(err)) clearToken();
       setUser(null);
     }
   }
@@ -59,6 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function googleLogin(credential: string, referralCode?: string): Promise<{ isNew?: boolean; user: User }> {
     const body: Record<string, string> = { credential };
     if (referralCode) body.referralCode = referralCode;
+    // Google shares no country. Send where the visitor is browsing from so the API can fill an empty
+    // profile country, which decides Paystack (Africa) or Stripe (elsewhere).
+    const visitorCountry = readGeoCountry();
+    if (visitorCountry) body.country = visitorCountry;
     const data = await api.post<{ token: string; user: User; isNew?: boolean }>("/auth/google", body, { auth: false });
     setToken(data.token);
     setUser(data.user);

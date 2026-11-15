@@ -75,7 +75,7 @@ function Tile({ title, value, note }: { title: string; value: string; note?: str
   return (
     <div className="case-card p-5">
       <p className="text-sm text-slate">{title}</p>
-      <p className="mt-1 font-display text-3xl text-ink">{value}</p>
+      <p className="mt-1 font-hero font-bold text-3xl text-ink">{value}</p>
       {note && <p className="mt-1 text-sm text-slate">{note}</p>}
     </div>
   );
@@ -221,7 +221,7 @@ export default function AiUsagePanel() {
                 setOpen(null);
               }}
               className={`min-h-touch rounded-md px-4 text-sm font-semibold transition-colors duration-150 ${
-                days === p ? "bg-navy text-white" : "bg-white text-ink-soft hover:bg-surface-2"
+                days === p ? "bg-plum text-white" : "bg-white text-ink-soft hover:bg-lilac"
               }`}
             >
               {p} days
@@ -248,7 +248,7 @@ export default function AiUsagePanel() {
           )}
 
           <section aria-labelledby="ai-by-feature">
-            <h2 id="ai-by-feature" className="h3 mb-3">Cost by feature</h2>
+            <h2 id="ai-by-feature" className="font-hero text-lg font-bold text-ink mb-3">Cost by feature</h2>
             <div className="case-card overflow-x-auto">
               <table className="w-full min-w-table text-left text-sm">
                 <thead>
@@ -272,7 +272,7 @@ export default function AiUsagePanel() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-                            <div className="h-full rounded-full bg-navy-raised" style={{ width: `${(f.costUSD / maxFeatureCost) * 100}%` }} />
+                            <div className="h-full rounded-full bg-plum" style={{ width: `${(f.costUSD / maxFeatureCost) * 100}%` }} />
                           </div>
                           <span className="font-semibold text-ink">{usd(f.costUSD)}</span>
                         </div>
@@ -286,8 +286,8 @@ export default function AiUsagePanel() {
 
           <section aria-labelledby="ai-by-day">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="ai-by-day" className="h3">Daily spend</h2>
-              <button type="button" onClick={() => setDailyAsTable((v) => !v)} className="min-h-touch text-sm font-semibold text-forest underline">
+              <h2 id="ai-by-day" className="font-hero text-lg font-bold text-ink">Daily spend</h2>
+              <button type="button" onClick={() => setDailyAsTable((v) => !v)} className="min-h-touch text-sm font-semibold text-plum underline">
                 {dailyAsTable ? "Show chart" : "Show table"}
               </button>
             </div>
@@ -320,7 +320,7 @@ export default function AiUsagePanel() {
                   {summary.byDay.map((d) => (
                     <div
                       key={d._id}
-                      className="min-w-0 flex-1 rounded-t-sm bg-navy-raised"
+                      className="min-w-0 flex-1 rounded-t-sm bg-plum"
                       style={{ height: `${Math.max(3, (d.costUSD / maxDay) * 100)}%` }}
                       title={`${d._id}: ${usd(d.costUSD)}, ${num(d.calls)} calls, ${num(d.inputTokens + d.outputTokens)} tokens`}
                     />
@@ -332,7 +332,7 @@ export default function AiUsagePanel() {
 
           <section aria-labelledby="ai-by-plan" className="grid gap-4 sm:grid-cols-2">
             <div>
-              <h2 id="ai-by-plan" className="h3 mb-3">Spend by plan</h2>
+              <h2 id="ai-by-plan" className="font-hero text-lg font-bold text-ink mb-3">Spend by plan</h2>
               <div className="case-card divide-y divide-rule">
                 {Object.entries(summary.byPlan).map(([plan, v]) => (
                   <div key={plan} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
@@ -347,7 +347,7 @@ export default function AiUsagePanel() {
               </div>
             </div>
             <div>
-              <h2 className="h3 mb-3">Spend by model</h2>
+              <h2 className="font-hero text-lg font-bold text-ink mb-3">Spend by model</h2>
               <div className="case-card divide-y divide-rule">
                 {summary.byModel.map((m) => (
                   <div key={m._id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
@@ -364,7 +364,7 @@ export default function AiUsagePanel() {
       )}
 
       <section aria-labelledby="ai-by-user">
-        <h2 id="ai-by-user" className="h3 mb-3">Usage by user</h2>
+        <h2 id="ai-by-user" className="font-hero text-lg font-bold text-ink mb-3">Usage by user</h2>
         <form
           className="mb-3 flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
@@ -436,7 +436,7 @@ export default function AiUsagePanel() {
                               aria-expanded={isOpen}
                               aria-label={`${isOpen ? "Hide" : "Show"} sessions for ${u.name || u.email || "this user"}`}
                               onClick={() => setOpen(isOpen ? null : u._id)}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate transition-colors duration-150 hover:bg-surface-2"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate transition-colors duration-150 hover:bg-lilac"
                             >
                               <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`} />
                             </button>

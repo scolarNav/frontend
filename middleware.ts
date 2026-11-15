@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GEO_COOKIE } from "./lib/geo";
 
 /**
  * First line of defence against site scraping. Runs before any page renders.
@@ -56,10 +57,42 @@ export function middleware(req: NextRequest) {
 
   if (BLOCKED_AGENTS.test(req.headers.get("user-agent") ?? "")) return deny();
 
-  return NextResponse.next();
+  // Students can no longer submit scholarships (Nov 2026): the old form sends people to Discover.
+  if (pathname === "/submit-scholarship" || pathname.startsWith("/submit-scholarship/")) {
+    return NextResponse.redirect(new URL("/discover", req.url));
+  }
+
+  // Remember the visitor's country so pages can show local prices (see lib/geo.ts). Only written when it changes.
+  const res = NextResponse.next();
+  const country = visitorCountry(req);
+  if (country && req.cookies.get(GEO_COOKIE)?.value !== country) {
+    res.cookies.set(GEO_COOKIE, country, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+      sameSite: "lax",
+      secure: req.nextUrl.protocol === "https:",
+    });
+  }
+  return res;
+}
+
+/** Country headers set by hosting providers. "XX" and "T1" (Tor) mean unknown. */
+const GEO_HEADERS = ["x-vercel-ip-country", "cf-ipcountry", "cloudfront-viewer-country", "x-country-code"];
+
+function visitorCountry(req: NextRequest): string | null {
+  const ok = (v: string | null | undefined) => !!v && /^[A-Za-z]{2}$/.test(v) && !["XX", "T1"].includes(v.toUpperCase());
+  const override = req.nextUrl.searchParams.get("country");
+  if (ok(override)) return override!.toUpperCase();
+  const geo = (req as NextRequest & { geo?: { country?: string } }).geo?.country;
+  if (ok(geo)) return geo!.toUpperCase();
+  for (const h of GEO_HEADERS) {
+    const v = req.headers.get(h);
+    if (ok(v)) return v!.toUpperCase();
+  }
+  return null;
 }
 
 export const config = {
   // Skip static assets and the revalidation hook the API calls with its own client.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/revalidate).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/revalidate|api/unsubscribe).*)"],
 };

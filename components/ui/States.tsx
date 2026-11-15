@@ -7,14 +7,17 @@ export function EmptyState({
   title,
   description,
   action,
+  className = "",
 }: {
   icon?: LucideIcon;
   title: string;
   description?: string;
   action?: React.ReactNode;
+  /** Extra classes, e.g. a surface override such as "bg-white ring-1 ring-rule". */
+  className?: string;
 }) {
   return (
-    <div className="card card-pad flex flex-col items-center py-12 text-center">
+    <div className={`card card-pad flex flex-col items-center py-12 text-center ${className}`}>
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-slate">
         <Icon size={22} aria-hidden="true" />
       </span>
@@ -31,14 +34,17 @@ export function ErrorState({
   message,
   onRetry,
   action,
+  className = "",
 }: {
   title?: string;
   message?: string;
   onRetry?: () => void;
   action?: React.ReactNode;
+  /** Extra classes, e.g. a surface override such as "bg-white ring-1 ring-rule". */
+  className?: string;
 }) {
   return (
-    <div role="alert" className="card card-pad flex flex-col items-center py-12 text-center">
+    <div role="alert" className={`card card-pad flex flex-col items-center py-12 text-center ${className}`}>
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft text-danger">
         <TriangleAlert size={22} aria-hidden="true" />
       </span>

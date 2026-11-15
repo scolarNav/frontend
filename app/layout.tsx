@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import ConditionalShell from "@/components/ConditionalShell";
@@ -19,10 +19,17 @@ const body = Plus_Jakarta_Sans({
   variable: "--font-body",
 });
 
+// Hero text on public pages. Variable font: one file covers every weight and optical size.
+const hero = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-hero",
+  display: "swap",
+});
+
 const DEFAULT_TITLE = `${siteConfig.name} — ${siteConfig.tagline}`;
 
 export const viewport: Viewport = {
-  themeColor: "#1a2d45",
+  themeColor: "#3A0B3D",
   width: "device-width",
   initialScale: 1,
 };
@@ -63,7 +70,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${display.variable} ${body.variable} font-body`}>
+      <body className={`${display.variable} ${body.variable} ${hero.variable} font-body`}>
         <Providers>
           <ConditionalShell>{children}</ConditionalShell>
           <CookieBanner />

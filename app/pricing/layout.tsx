@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Pricing",
   description:
-    "Start free and upgrade to Pro for personalized scholarship coaching, roadmaps and mock interviews built from your own CV.",
+    "Start free. Pay once for one scholarship, or choose Plus or Max to get coaching, reviews, roadmaps and mock interviews for several scholarships at a time.",
   path: "/pricing",
 });
 

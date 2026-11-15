@@ -10,7 +10,7 @@ function CopyRow({ value, label, copied, onCopy }: { value: string; label: strin
   return (
     <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-1.5">
       <span className="min-w-0 flex-1 truncate text-sm text-ink">{value}</span>
-      <button type="button" onClick={onCopy} className="btn-ghost btn-sm shrink-0 text-forest hover:text-forest-light">
+      <button type="button" onClick={onCopy} className="btn-ghost btn-sm shrink-0 text-plum hover:text-plum">
         {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
         {copied ? "Copied" : label}
       </button>
@@ -40,7 +40,7 @@ export default function ReferralCard() {
 
   if (loading) {
     return (
-      <div className="card card-pad" role="status" aria-label="Loading referral details">
+      <div className="rounded-3xl bg-white p-6 sm:p-8" role="status" aria-label="Loading referral details">
         <Skeleton className="mb-3 h-3 w-24" />
         <Skeleton className="mb-5 h-4 w-56" />
         <div className="space-y-2.5">
@@ -56,15 +56,15 @@ export default function ReferralCard() {
   const { referralCode, referralLink, stats } = data;
 
   return (
-    <section className="card card-pad" aria-labelledby="referral-heading">
+    <section className="rounded-3xl bg-white p-6 sm:p-8" aria-labelledby="referral-heading">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h2 id="referral-heading" className="h3">Refer a friend</h2>
-          <p className="mt-1 text-sm text-slate">When a friend you invite subscribes, you both get a free month.</p>
+          <h2 id="referral-heading" className="font-hero text-lg font-bold text-ink">Refer a friend</h2>
+          <p className="mt-1 text-sm text-slate">When a friend you invite buys any paid plan, you get a free month of Plus.</p>
         </div>
         {stats.freeMonthsEarned > 0 && (
           <div className="shrink-0 text-right">
-            <p className="font-display text-2xl text-ink">{stats.freeMonthsEarned}</p>
+            <p className="font-hero text-2xl font-bold text-ink">{stats.freeMonthsEarned}</p>
             <p className="text-sm text-slate">free month{stats.freeMonthsEarned !== 1 ? "s" : ""} earned</p>
           </div>
         )}
@@ -78,16 +78,16 @@ export default function ReferralCard() {
       {stats.total > 0 && (
         <dl className="mt-4 flex gap-6 border-t border-rule pt-4">
           <div>
-            <dd className="font-display text-xl text-ink">{stats.total}</dd>
+            <dd className="font-hero text-xl font-bold text-ink">{stats.total}</dd>
             <dt className="text-sm text-slate">invited</dt>
           </div>
           <div>
-            <dd className="font-display text-xl text-ink">{stats.rewarded}</dd>
+            <dd className="font-hero text-xl font-bold text-ink">{stats.rewarded}</dd>
             <dt className="text-sm text-slate">subscribed</dt>
           </div>
           {stats.pending > 0 && (
             <div>
-              <dd className="font-display text-xl text-ink">{stats.pending}</dd>
+              <dd className="font-hero text-xl font-bold text-ink">{stats.pending}</dd>
               <dt className="text-sm text-slate">pending</dt>
             </div>
           )}

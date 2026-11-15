@@ -9,6 +9,8 @@ export const PRIVATE_PATHS = [
   "/applications/",
   "/bookings",
   "/coaches/apply",
+  "/verify-award",
+  "/billing",
   "/coaches/dashboard",
   "/cv",
   "/dashboard",

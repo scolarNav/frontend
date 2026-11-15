@@ -48,6 +48,8 @@ export const siteConfig = {
   logoPath: "/logo/logo.png",
   defaultOgImage: "/opengraph-image",
   contactEmail: "coaches@scolarnav.com",
+  // General enquiries: the footer "Send a message" button and the address in Terms and Privacy.
+  supportEmail: "mail@scolarnav.com",
   // Fill in real profile URLs/handles when they exist. Leave empty to omit.
   twitterHandle: process.env.NEXT_PUBLIC_TWITTER_HANDLE || "",
   sameAs: (process.env.NEXT_PUBLIC_SOCIAL_PROFILES || "")

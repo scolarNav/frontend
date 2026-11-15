@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/privacy",
 });
 
-const LAST_UPDATED = "4 September 2026";
+const LAST_UPDATED = "10 November 2026";
 
 export default function PrivacyPage() {
   return (
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
 
           <h3 className="mt-4 mb-2 font-semibold text-ink">2.4 Payment data</h3>
           <p>
-            Payments are processed by Stripe (international) or Paystack (African users). We do not store
+            Payments are processed by Paystack. We do not store
             your card details, those are held securely by the payment processor. We do store a record of
             your subscription status, plan, and payment history.
           </p>
@@ -140,13 +140,8 @@ export default function PrivacyPage() {
                 link: "https://www.anthropic.com/privacy",
               },
               {
-                name: "Stripe",
-                purpose: "Payment processing for international users",
-                link: "https://stripe.com/privacy",
-              },
-              {
                 name: "Paystack",
-                purpose: "Payment processing for African users",
+                purpose: "Payment processing",
                 link: "https://paystack.com/privacy",
               },
               {
@@ -247,7 +242,10 @@ export default function PrivacyPage() {
               <p className="text-sm font-medium text-ink">Essential (always active)</p>
               <p className="text-xs text-slate mt-1">
                 A JWT authentication token stored in localStorage to keep you logged in across sessions.
-                Your cookie consent preference. These are strictly necessary and cannot be disabled.
+                Your cookie consent preference. A country cookie (sn_country) holding the two-letter code of the
+                country you are browsing from, as reported by our hosting provider, so we can show prices in your
+                local currency; it lasts seven days and contains no IP address. These are strictly necessary and
+                cannot be disabled.
               </p>
             </div>
             <div className="case-card p-4">
@@ -278,7 +276,7 @@ export default function PrivacyPage() {
           <h2 className="h3 mb-3">12. International Transfers</h2>
           <p>
             Your data may be processed outside Nigeria or your home country, for example, on servers
-            operated by MongoDB Atlas, Anthropic, or Stripe. Where this occurs, we ensure that appropriate
+            operated by MongoDB Atlas or Anthropic. Where this occurs, we ensure that appropriate
             safeguards are in place (such as standard contractual clauses or the recipient's certification
             under an equivalent framework).
           </p>

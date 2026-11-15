@@ -53,7 +53,7 @@ export default function StudentBrief({ bookingId }: { bookingId: string }) {
   const { preSession: ps, scholarship: sch, student: st } = brief;
 
   return (
-    <div className="space-y-6 rounded-lg bg-surface p-4 sm:p-5">
+    <div className="space-y-6 rounded-xl bg-lilac/60 p-4 sm:p-5">
       {ps ? (
         <Block title="What the student wants from this session">
           <p className="text-sm text-ink">{ps.goal}</p>

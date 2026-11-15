@@ -51,10 +51,10 @@ export function ReviewBlock({
           <h4 className="text-sm font-semibold text-danger">{issuesLabel}</h4>
           <ul className="mt-1.5 space-y-3">
             {issues.map((issue, i) => (
-              <li key={i} className="rounded-lg bg-danger-soft px-4 py-3">
+              <li key={i} className="rounded-2xl bg-danger-soft px-4 py-3">
                 <p className="text-sm text-slate">{issue.location}</p>
                 <p className="text-sm text-ink">{issue.problem}</p>
-                <p className="mt-1 flex gap-2 text-sm font-medium text-forest">
+                <p className="mt-1 flex gap-2 text-sm font-medium text-plum">
                   <ArrowRight size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span>{issue.suggestion}</span>
                 </p>

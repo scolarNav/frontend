@@ -8,11 +8,10 @@ import { Application, EssayDraft, Opportunity, ReferenceLetter } from "@/lib/typ
 import UpgradePrompt from "@/components/UpgradePrompt";
 import FitReportCard from "@/components/FitReportCard";
 import ScholarshipRoadmap from "@/components/ScholarshipRoadmap";
-import { hasAiAccess } from "@/lib/plan";
+import { canUseScholarship } from "@/lib/plan";
 import { Alert, ErrorState } from "@/components/ui/States";
 import Link from "next/link";
-import { ArrowRight, Copy, ExternalLink, Plus, X } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { CalendarDays, Check, ChevronLeft, Copy, ExternalLink, FileText, PenLine, Plus, RotateCcw, Sparkles, Target, UserRoundCheck, X } from "lucide-react";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { Spinner, ProgressBar } from "@/components/ui/Spinner";
 import { ReviewBlock } from "@/components/ui/ReviewBlock";
@@ -20,6 +19,13 @@ import { FilePicker } from "@/components/ui/FilePicker";
 import { opportunityPath } from "@/lib/paths";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
+// Portal look (Nov 2026): lilac page, white rounded cards, Bricolage headings, orange actions.
+const CARD = "rounded-3xl bg-white p-6 sm:p-9";
+const H2 = "font-hero text-2xl font-bold text-ink sm:text-3xl";
+const H3 = "font-hero text-lg font-bold text-ink sm:text-xl";
+const OUTLINE =
+  "inline-flex min-h-touch items-center justify-center gap-2 rounded-xl bg-white/40 px-4 font-button text-sm text-ink ring-1 ring-inset ring-ink transition-colors hover:bg-white";
 
 export default function ApplicationCoachingPage() {
   const { opportunityId } = useParams<{ opportunityId: string }>();
@@ -335,12 +341,15 @@ export default function ApplicationCoachingPage() {
 
   if (!opportunity) {
     return (
-      <div className="page-narrow">
-        <ErrorState
-          title="Could not load this case file"
-          message={error ?? "The opportunity could not be found."}
-          action={<Link href="/dashboard" className="btn-secondary">Back to dashboard</Link>}
-        />
+      <div className="min-h-screen bg-lilac px-4 py-10 sm:px-8 sm:py-14">
+        <div className="mx-auto max-w-3xl">
+          <ErrorState
+            className="bg-white"
+            title="Could not load this coaching page"
+            message={error ?? "The opportunity could not be found."}
+            action={<Link href="/dashboard" className="btn-brand rounded-xl">Back to dashboard</Link>}
+          />
+        </div>
       </div>
     );
   }
@@ -352,7 +361,8 @@ export default function ApplicationCoachingPage() {
   const needsUpgradeDocs = error?.startsWith("UPGRADE_REQUIRED:application_documents");
   const coaching = application?.coaching;
   // Without Pro (or the trial) the AI coaching is locked, but existing coaching stays readable.
-  const aiLocked = !!user && !hasAiAccess(user) && !coaching;
+  // Free plan. The API also enforces how many scholarships a paid plan allows at once.
+  const aiLocked = !!user && !canUseScholarship(user, opportunityId) && !coaching;
   const processType = opportunity?.applicationProcess?.type ?? "essay_based";
   const requiredDocs = opportunity?.applicationProcess?.requiredDocuments ?? [];
   // Always show the essay section unless the process is explicitly document-only
@@ -379,301 +389,357 @@ export default function ApplicationCoachingPage() {
   // Sections shown in the side navigation
   const sections = [
     { id: "roadmap", label: "Roadmap" },
-    ...(!needsCv && !needsUpgradeCoaching && !aiLocked ? [{ id: "targets", label: "Target programs" }] : []),
+    ...(!needsCv && !needsUpgradeCoaching && !aiLocked ? [{ id: "targets", label: "Target programmes" }] : []),
     ...(coaching && !generating ? [{ id: "strategy", label: "Your strategy" }] : []),
     ...(coaching && !generating && showEssaySection ? [{ id: "essays", label: "Essay review" }] : []),
     ...(coaching && !generating && showDocumentSection && requiredDocs.length > 0 ? [{ id: "documents", label: "Required documents" }] : []),
     ...(coaching && !generating && opportunity.referenceLetterConfig ? [{ id: "letters", label: "Reference letters" }] : []),
   ];
 
+  const tier: Record<string, { label: string; chip: string }> = {
+    strong: { label: "Strong fit", chip: "bg-ok-soft text-ok" },
+    competitive: { label: "Competitive", chip: "bg-info-soft text-info" },
+    borderline: { label: "Borderline", chip: "bg-warn-soft text-warn" },
+    longshot: { label: "Long shot", chip: "bg-danger-soft text-danger" },
+  };
+
   return (
-    <div className="page">
-      <PageHeader
-        back={{ href: "/dashboard", label: "Dashboard" }}
-        eyebrow="Application workspace"
-        title={opportunity.title}
-        description={opportunity.provider}
-        actions={
-          <>
-            <Link href={opportunityPath(opportunity)} className="btn-secondary">View opportunity</Link>
+    <div className="light-fields min-h-screen bg-lilac px-4 py-10 sm:px-8 sm:py-14">
+      <div className="mx-auto max-w-6xl">
+        {/* Header */}
+        <header>
+          <Link href="/dashboard" className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-ink-soft hover:text-plum">
+            <ChevronLeft size={16} aria-hidden="true" />
+            Dashboard
+          </Link>
+          <p className="mt-2 font-hero text-base text-ink-soft">AI coaching</p>
+          <h1 className="mt-1 max-w-4xl font-hero text-4xl font-bold leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl">{opportunity.title}</h1>
+          {opportunity.provider && <p className="mt-3 text-base text-ink-soft">{opportunity.provider}</p>}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link href={opportunityPath(opportunity)} className={OUTLINE}>
+              View opportunity
+              <ExternalLink size={15} aria-hidden="true" />
+            </Link>
             {opportunity.requiresInterview !== false && (
-              <Link href={`/interview?opportunity=${opportunity._id}`} className="btn-ghost">Practice interview</Link>
+              <Link href={`/interview?opportunity=${opportunity._id}`} className={OUTLINE}>Practise the interview</Link>
             )}
-          </>
-        }
-      />
+            {coaching && !generating && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-plum">
+                <Check size={13} strokeWidth={3} aria-hidden="true" />
+                Strategy ready · {new Date(coaching.generatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+              </span>
+            )}
+          </div>
+        </header>
 
-      {enriching && (
-        <div className="mb-6" role="status">
-          <ProgressBar label="Analysing this scholarship" />
-          <p className="mt-2 text-sm text-slate">Analysing this scholarship&apos;s application structure. The essay and document sections will appear shortly.</p>
-        </div>
-      )}
-
-      <div className="grid gap-8 lg:grid-cols-workspace lg:gap-10">
-        {sections.length > 1 && (
-          <nav aria-label="On this page" className="hidden lg:block">
-            <ul className="sticky top-8 space-y-1">
-              {sections.map((s) => (
-                <li key={s.id}>
-                  <a href={`#${s.id}`} className="flex min-h-touch items-center rounded-md px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink">
-                    {s.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+        {enriching && (
+          <div className="mt-8 rounded-2xl bg-white p-5" role="status">
+            <ProgressBar label="Analysing this scholarship" />
+            <p className="mt-2 text-sm text-slate">Analysing this scholarship&apos;s application structure. The essay and document sections will appear shortly.</p>
+          </div>
         )}
 
-        <div className={`min-w-0 space-y-10 ${sections.length > 1 ? "" : "lg:col-span-2"}`}>
-          {needsCv && (
-            <Alert variant="warn">
-              <p>You need a CV on file before we can build your coaching.</p>
-              <Link href="/cv" className="mt-1 inline-block font-semibold underline">Upload your CV</Link>
-            </Alert>
-          )}
-
-          {/* Free eligibility check: plain code, no AI */}
-          {!coaching && !generating && <FitReportCard opportunityId={opportunityId} />}
-
-          {/* Dated plan from today: no AI, so it loads instantly */}
-          <div id="roadmap" className="scroll-mt-8">
-            <ScholarshipRoadmap opportunityId={opportunityId} />
-          </div>
-
-          {/* Target programs */}
-          {!needsCv && !needsUpgradeCoaching && !aiLocked && (
-            <section id="targets" className="card card-pad scroll-mt-8" aria-labelledby="targets-heading">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 id="targets-heading" className="h3">Target programs</h2>
-                  <p className="mt-1 max-w-prose text-sm leading-relaxed text-ink-soft">
-                    Add every program and university you are applying to. Scholarships like this one often require or encourage several applications, and the coaching is tailored to each track.
-                  </p>
-                </div>
-                {targets.length < 4 && (
-                  <button type="button" onClick={addTarget} className="btn-secondary btn-sm shrink-0">
-                    <Plus size={16} aria-hidden="true" />
-                    Add
-                  </button>
-                )}
-              </div>
-
-              <form onSubmit={handleSaveTarget} className="mt-5 space-y-3">
-                {targets.map((t, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <span className="w-5 shrink-0 pt-3 text-sm font-semibold text-slate">{i + 1}.</span>
-                    <div className="grid flex-1 gap-2 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor={`tp-${i}`} className="sr-only">Program or course {i + 1}</label>
-                        <input id={`tp-${i}`} value={t.program} onChange={(e) => updateTarget(i, "program", e.target.value)} placeholder="Program or course" className="input" />
-                      </div>
-                      <div>
-                        <label htmlFor={`ts-${i}`} className="sr-only">University or institution {i + 1}</label>
-                        <input id={`ts-${i}`} value={t.school} onChange={(e) => updateTarget(i, "school", e.target.value)} placeholder="University or institution" className="input" />
-                      </div>
-                    </div>
-                    {targets.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeTarget(i)}
-                        aria-label={`Remove target ${i + 1}`}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate transition-colors hover:bg-danger-soft hover:text-danger"
-                      >
-                        <X size={18} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
+        <div className={`mt-10 grid gap-8 lg:gap-10 ${sections.length > 1 ? "lg:grid-cols-[13rem_minmax(0,1fr)]" : ""}`}>
+          {sections.length > 1 && (
+            <nav aria-label="On this page" className="hidden lg:block">
+              <ol className="sticky top-8 space-y-1 rounded-3xl bg-white p-3">
+                {sections.map((s, i) => (
+                  <li key={s.id}>
+                    <a href={`#${s.id}`} className="flex min-h-touch items-center gap-3 rounded-xl px-3 text-sm font-semibold text-ink-soft transition-colors hover:bg-lilac hover:text-plum">
+                      <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lilac text-xs text-plum">{i + 1}</span>
+                      {s.label}
+                    </a>
+                  </li>
                 ))}
-
-                <div className="flex flex-wrap items-center gap-4 pt-1">
-                  <button type="submit" disabled={savingTarget} aria-busy={savingTarget} className="btn-primary">
-                    {savingTarget ? "Saving" : "Save targets"}
-                  </button>
-                  {targetSaved && <span className="text-sm font-medium text-ok" role="status">Saved. Regenerate coaching to apply.</span>}
-                  <span className="ml-auto text-sm text-slate">{targets.length} of 4</span>
-                </div>
-              </form>
-            </section>
+              </ol>
+            </nav>
           )}
 
-          {/* Build strategy */}
-          {!coaching && !needsCv && !needsUpgradeCoaching && !generating && !aiLocked && (
-            <section className="card card-pad" aria-labelledby="build-heading">
-              <h2 id="build-heading" className="h3">Build your strategy</h2>
-              <p className="mt-2 max-w-prose leading-relaxed text-ink-soft">
-                We weigh your CV against this opportunity&apos;s actual requirements and give you its objectives, how your background aligns, the essay angle, honest gaps, a requirement-by-requirement breakdown and a working timeline.
-                {filledTargets.length > 0 && (
-                  <span className="font-medium text-forest"> Your {filledTargets.length} target program{filledTargets.length > 1 ? "s" : ""} will be factored in.</span>
-                )}
-              </p>
-              <button type="button" onClick={() => handleStreamCoaching(false)} disabled={generating} className="btn-primary mt-4">
-                Generate my coaching
-              </button>
-            </section>
-          )}
+          <div className="min-w-0 space-y-8">
+            {needsCv && (
+              <Alert variant="warn">
+                <p>You need a CV on file before we can build your coaching.</p>
+                <Link href="/cv" className="mt-1 inline-block font-semibold underline">Upload your CV</Link>
+              </Alert>
+            )}
 
-          {(needsUpgradeCoaching || (aiLocked && !needsCv)) && <UpgradePrompt feature="coaching" />}
+            {/* Free eligibility check: plain code, no AI */}
+            {!coaching && !generating && <FitReportCard opportunityId={opportunityId} />}
 
-          {/* Live generation */}
-          {generating && (
-            <section aria-label="Generating your coaching" className="card card-pad">
-              <div className="mb-3 flex items-center gap-3">
-                <Spinner size="sm" label="Generating" />
-                <p className="text-sm font-medium text-ink">Building your coaching analysis</p>
-              </div>
-              <ProgressBar label="Building your coaching analysis" />
-              <div ref={streamBoxRef} className="mt-4 h-72 overflow-y-auto rounded-lg bg-surface p-4" aria-live="off">
-                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">
-                  {streamingText}
-                  <span className="ml-0.5 inline-block h-4 w-1.5 animate-soft-pulse bg-forest align-text-bottom" />
-                </p>
-              </div>
-            </section>
-          )}
+            {/* Dated plan from today: no AI, so it loads instantly */}
+            <div id="roadmap" className="scroll-mt-8">
+              <ScholarshipRoadmap opportunityId={opportunityId} />
+            </div>
 
-          {coaching && !generating && (
-            <>
-              {isStale && (
-                <Alert variant="warn">
-                  <p>{staleMessage}</p>
-                  <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className="mt-2 font-semibold underline disabled:opacity-60">
-                    Regenerate with updated details
-                  </button>
-                </Alert>
-              )}
-
-              <section id="strategy" className="scroll-mt-8 space-y-8" aria-labelledby="strategy-heading">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Target programs */}
+            {!needsCv && !needsUpgradeCoaching && !aiLocked && (
+              <section id="targets" className={`${CARD} scroll-mt-8`} aria-labelledby="targets-heading">
+                <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 id="strategy-heading" className="h2">Your strategy</h2>
-                    <p className="mt-1 text-sm text-slate">Generated {new Date(coaching.generatedAt).toLocaleString()}</p>
-                    {(application?.targetApplications?.length ?? 0) > 0 && (
-                      <p className="text-sm text-slate">
-                        Targets: {application!.targetApplications.map((t) => [t.program, t.school].filter(Boolean).join(" at ")).join(", ")}
-                      </p>
-                    )}
+                    <h2 id="targets-heading" className={H2}>Target programmes</h2>
+                    <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-soft">
+                      Add every programme and university you are applying to. Scholarships like this one often require or encourage several applications, and the coaching is tailored to each track.
+                    </p>
                   </div>
-                  <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className="btn-secondary btn-sm">
-                    Regenerate
-                  </button>
+                  {targets.length < 4 && (
+                    <button type="button" onClick={addTarget} className={`${OUTLINE} shrink-0`}>
+                      <Plus size={16} aria-hidden="true" />
+                      Add
+                    </button>
+                  )}
                 </div>
 
-                {coaching.competitivePosition && (() => {
-                  const pos = coaching.competitivePosition;
-                  const tierConfig: Record<string, { label: string; badge: string }> = {
-                    strong: { label: "Strong fit", badge: "badge-ok" },
-                    competitive: { label: "Competitive", badge: "badge-info" },
-                    borderline: { label: "Borderline", badge: "badge-warn" },
-                    longshot: { label: "Long shot", badge: "badge-danger" },
-                  };
-                  const cfg = tierConfig[pos.tier] ?? tierConfig.borderline;
-                  return (
-                    <div className="card card-pad">
-                      <div className="flex items-center gap-3">
-                        <h3 className="h3">Where you stand</h3>
-                        <span className={`badge ${cfg.badge}`}>{cfg.label}</span>
-                      </div>
-                      {pos.standoutFactors.length > 0 && (
-                        <div className="mt-4">
-                          <h4 className="text-sm font-semibold text-ink">Your edge</h4>
-                          <ul className="mt-1.5 space-y-1.5">
-                            {pos.standoutFactors.map((f, i) => (
-                              <li key={i} className="flex gap-2 text-sm text-ink-soft">
-                                <ArrowRight size={16} className="mt-0.5 shrink-0 text-slate" aria-hidden="true" />
-                                {f}
-                              </li>
-                            ))}
-                          </ul>
+                <form onSubmit={handleSaveTarget} className="mt-6 space-y-3">
+                  {targets.map((t, i) => (
+                    <div key={i} className="flex items-start gap-3">
+                      <span aria-hidden="true" className="mt-2.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lilac text-xs font-bold text-plum">{i + 1}</span>
+                      <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor={`tp-${i}`} className="sr-only">Programme or course {i + 1}</label>
+                          <input id={`tp-${i}`} value={t.program} onChange={(e) => updateTarget(i, "program", e.target.value)} placeholder="Programme or course" className="input rounded-xl" />
                         </div>
+                        <div>
+                          <label htmlFor={`ts-${i}`} className="sr-only">University or institution {i + 1}</label>
+                          <input id={`ts-${i}`} value={t.school} onChange={(e) => updateTarget(i, "school", e.target.value)} placeholder="University or institution" className="input rounded-xl" />
+                        </div>
+                      </div>
+                      {targets.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeTarget(i)}
+                          aria-label={`Remove target ${i + 1}`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate transition-colors hover:bg-danger-soft hover:text-danger"
+                        >
+                          <X size={18} aria-hidden="true" />
+                        </button>
                       )}
-                      <div className="mt-4">
-                        <h4 className="text-sm font-semibold text-ink">What strong applicants typically have</h4>
-                        <p className="mt-1 text-sm leading-relaxed text-ink-soft">{pos.gapFromWinner}</p>
-                      </div>
                     </div>
-                  );
-                })()}
+                  ))}
 
-                <div>
-                  <h3 className="h3">What they are actually seeking</h3>
-                  <p className="mt-3 max-w-prose leading-relaxed text-ink-soft">{coaching.scholarshipObjectives}</p>
-                </div>
-
-                <div>
-                  <h3 className="h3">Your background alignment</h3>
-                  <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{coaching.backgroundAlignment}</p>
-                </div>
-
-                {coaching.essayStrategy && (
-                  <div>
-                    <h3 className="h3">Essay strategy</h3>
-                    <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{coaching.essayStrategy}</p>
+                  <div className="flex flex-wrap items-center gap-4 pt-2">
+                    <button type="submit" disabled={savingTarget} aria-busy={savingTarget} className="btn-brand rounded-xl">
+                      {savingTarget ? "Saving" : "Save targets"}
+                    </button>
+                    {targetSaved && <span className="text-sm font-medium text-ok" role="status">Saved. Regenerate coaching to apply.</span>}
+                    <span className="ml-auto text-sm text-slate">{targets.length} of 4</span>
                   </div>
-                )}
+                </form>
+              </section>
+            )}
 
-                {coaching.documentStrategy && (
-                  <div>
-                    <h3 className="h3">Document strategy</h3>
-                    <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{coaching.documentStrategy}</p>
-                  </div>
-                )}
-
-                <div>
-                  <h3 className="h3">Weaknesses, and how to handle them</h3>
-                  <ul className="mt-3 space-y-3">
-                    {coaching.weaknesses.map((w, i) => (
-                      <li key={i} className="card p-4">
-                        <p className="text-sm font-semibold text-ink">{w.gap}</p>
-                        <p className="mt-1.5 text-sm text-ink-soft">
-                          <span className="font-semibold text-forest">Mitigation: </span>
-                          {w.mitigation}
-                        </p>
-                      </li>
+            {/* Build strategy: the one dark card on the page, so it reads as the next step */}
+            {!coaching && !needsCv && !needsUpgradeCoaching && !generating && !aiLocked && (
+              <section className="relative overflow-hidden rounded-3xl bg-plum p-6 text-white sm:p-10" aria-labelledby="build-heading">
+                <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 bg-brand-glow opacity-40" />
+                <div className="relative">
+                  <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-brand">
+                    <Sparkles size={24} />
+                  </span>
+                  <h2 id="build-heading" className="mt-5 font-hero text-2xl font-bold sm:text-3xl">Build your strategy</h2>
+                  <p className="mt-3 max-w-prose leading-relaxed text-white/80">
+                    We weigh your CV against this opportunity&apos;s actual requirements and write you a strategy for it.
+                    {filledTargets.length > 0 && (
+                      <span className="font-semibold text-brand"> Your {filledTargets.length} target programme{filledTargets.length > 1 ? "s" : ""} will be factored in.</span>
+                    )}
+                  </p>
+                  <ul className="mt-5 flex flex-wrap gap-2">
+                    {["What they want", "How you fit", "Essay angle", "Honest gaps", "Each requirement", "A working timeline"].map((t) => (
+                      <li key={t} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-inset ring-white/15">{t}</li>
                     ))}
                   </ul>
-                </div>
-
-                <div>
-                  <h3 className="h3">Requirement by requirement</h3>
-                  <ul className="mt-3 space-y-3">
-                    {coaching.requirementBreakdown.map((r, i) => (
-                      <li key={i} className="card p-4">
-                        <p className="text-sm font-semibold text-ink">{r.requirementLabel}</p>
-                        <p className="mt-1.5 text-sm text-ink-soft">{r.guidance}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div>
-                  <h3 className="h3">Timeline</h3>
-                  <ol className="mt-3 divide-y divide-rule">
-                    {coaching.timeline.map((t, i) => (
-                      <li key={i} className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-5">
-                        <span className="shrink-0 text-sm font-semibold text-forest sm:w-36">{t.targetDate || `Step ${i + 1}`}</span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-ink">{t.milestone}</p>
-                          <p className="text-sm text-slate">{t.deliverable}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                <div>
-                  <h3 className="h3">Application walkthrough</h3>
-                  <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{coaching.applicationGuide}</p>
+                  <button type="button" onClick={() => handleStreamCoaching(false)} disabled={generating} className="btn-brand mt-7 rounded-xl px-6 text-base">
+                    <Sparkles size={18} aria-hidden="true" />
+                    Generate my coaching
+                  </button>
                 </div>
               </section>
+            )}
+
+            {(needsUpgradeCoaching || (aiLocked && !needsCv)) && <UpgradePrompt feature="coaching" opportunityId={opportunityId} />}
+
+            {/* Live generation */}
+            {generating && (
+              <section aria-label="Generating your coaching" className={CARD}>
+                <div className="mb-4 flex items-center gap-3">
+                  <Spinner size="sm" label="Generating" />
+                  <p className="font-hero text-lg font-bold text-ink">Writing your strategy</p>
+                </div>
+                <ProgressBar label="Building your coaching analysis" />
+                <div ref={streamBoxRef} className="mt-5 h-72 overflow-y-auto rounded-2xl bg-lilac p-5" aria-live="off">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-soft">
+                    {streamingText}
+                    <span className="ml-0.5 inline-block h-4 w-1.5 animate-soft-pulse bg-brand align-text-bottom" />
+                  </p>
+                </div>
+              </section>
+            )}
+
+            {coaching && !generating && (
+              <>
+                {!isStale && coaching.voice !== "you" && (
+                  <Alert variant="info">
+                    <p>Coaching now speaks to you directly, and uses each scholarship&apos;s official dates and process where we have them. Regenerate to get yours in the new format.</p>
+                    <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className="mt-2 font-semibold underline disabled:opacity-60">
+                      Regenerate my coaching
+                    </button>
+                  </Alert>
+                )}
+                {isStale && (
+                  <Alert variant="warn">
+                    <p>{staleMessage}</p>
+                    <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className="mt-2 font-semibold underline disabled:opacity-60">
+                      Regenerate with updated details
+                    </button>
+                  </Alert>
+                )}
+
+                <section id="strategy" className="scroll-mt-8 space-y-6" aria-labelledby="strategy-heading">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <h2 id="strategy-heading" className={H2}>Your strategy</h2>
+                      <p className="mt-1 text-sm text-slate">Generated {new Date(coaching.generatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</p>
+                      {(application?.targetApplications?.length ?? 0) > 0 && (
+                        <p className="text-sm text-slate">
+                          Targets: {application!.targetApplications.map((t) => [t.program, t.school].filter(Boolean).join(" at ")).join(", ")}
+                        </p>
+                      )}
+                    </div>
+                    <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className={OUTLINE}>
+                      <RotateCcw size={15} aria-hidden="true" />
+                      Regenerate
+                    </button>
+                  </div>
+
+                  {/* Where you stand */}
+                  {coaching.competitivePosition && (() => {
+                    const pos = coaching.competitivePosition;
+                    const t = tier[pos.tier] ?? tier.borderline;
+                    return (
+                      <div className="relative overflow-hidden rounded-3xl bg-plum p-6 text-white sm:p-9">
+                        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -right-32 h-72 w-72 bg-brand-glow opacity-30" />
+                        <div className="relative">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <h3 className="font-hero text-xl font-bold sm:text-2xl">Where you stand</h3>
+                            <span className={`rounded-full px-3 py-1 text-xs font-bold ${t.chip}`}>{t.label}</span>
+                          </div>
+                          <div className="mt-6 grid gap-6 md:grid-cols-2">
+                            {pos.standoutFactors.length > 0 && (
+                              <div>
+                                <h4 className="text-xs font-semibold uppercase tracking-wider text-brand">Your edge</h4>
+                                <ul className="mt-3 space-y-2.5">
+                                  {pos.standoutFactors.map((f, i) => (
+                                    <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-white/90">
+                                      <Check size={16} strokeWidth={3} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+                                      {f}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            <div>
+                              <h4 className="text-xs font-semibold uppercase tracking-wider text-brand">What strong applicants typically have</h4>
+                              <p className="mt-3 text-sm leading-relaxed text-white/85">{pos.gapFromWinner}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* The written analysis */}
+                  {[
+                    { title: "What they are actually seeking", text: coaching.scholarshipObjectives, Icon: Target },
+                    { title: "Your background alignment", text: coaching.backgroundAlignment, Icon: UserRoundCheck },
+                    { title: "Essay strategy", text: coaching.essayStrategy, Icon: PenLine },
+                    { title: "Document strategy", text: coaching.documentStrategy, Icon: FileText },
+                  ]
+                    .filter((b) => b.text)
+                    .map(({ title, text, Icon }) => (
+                      <div key={title} className={CARD}>
+                        <h3 className={`flex items-center gap-3 ${H3}`}>
+                          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lilac text-plum">
+                            <Icon size={19} />
+                          </span>
+                          {title}
+                        </h3>
+                        <p className="mt-4 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{text}</p>
+                      </div>
+                    ))}
+
+                  {coaching.weaknesses.length > 0 && (
+                    <div className={CARD}>
+                      <h3 className={H3}>Weaknesses, and how to handle them</h3>
+                      <ul className="mt-5 grid gap-4 md:grid-cols-2">
+                        {coaching.weaknesses.map((w, i) => (
+                          <li key={i} className="flex flex-col rounded-2xl ring-1 ring-inset ring-rule p-5">
+                            <p className="flex gap-2.5 text-sm font-semibold leading-relaxed text-ink">
+                              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ember" />
+                              {w.gap}
+                            </p>
+                            <div className="mt-3 flex-1 rounded-xl bg-lilac p-3.5">
+                              <p className="text-xs font-semibold uppercase tracking-wider text-plum">How to handle it</p>
+                              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{w.mitigation}</p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {coaching.requirementBreakdown.length > 0 && (
+                    <div className={CARD}>
+                      <h3 className={H3}>Requirement by requirement</h3>
+                      <ol className="mt-5 divide-y divide-rule">
+                        {coaching.requirementBreakdown.map((r, i) => (
+                          <li key={i} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-plum text-xs font-bold text-white">{i + 1}</span>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-ink">{r.requirementLabel}</p>
+                              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{r.guidance}</p>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {coaching.timeline.length > 0 && (
+                    <div className={CARD}>
+                      <h3 className={`flex items-center gap-3 ${H3}`}>
+                        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lilac text-plum">
+                          <CalendarDays size={19} />
+                        </span>
+                        Timeline
+                      </h3>
+                      <ol className="mt-6">
+                        {coaching.timeline.map((t, i) => (
+                          <li key={i} className="relative flex gap-4 pb-6 last:pb-0">
+                            {i < coaching.timeline.length - 1 && <span aria-hidden="true" className="absolute left-[7px] top-5 h-[calc(100%-1rem)] w-px bg-rule-strong" />}
+                            <span aria-hidden="true" className="mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] border-brand bg-white" />
+                            <div className="min-w-0">
+                              <span className="inline-block rounded-full bg-lilac px-2.5 py-0.5 text-xs font-semibold text-plum">{t.targetDate || `Step ${i + 1}`}</span>
+                              <p className="mt-1.5 font-semibold text-ink">{t.milestone}</p>
+                              <p className="mt-0.5 text-sm text-slate">{t.deliverable}</p>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  <div className={CARD}>
+                    <h3 className={H3}>Application walkthrough</h3>
+                    <p className="mt-4 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{coaching.applicationGuide}</p>
+                  </div>
+                </section>
 
               {/* Essays */}
               {showEssaySection && (
                 <section id="essays" className="scroll-mt-8" aria-labelledby="essays-heading">
-                  <h2 id="essays-heading" className="h2">Essay review</h2>
+                  <h2 id="essays-heading" className="font-hero text-2xl font-bold text-ink sm:text-3xl">Essay review</h2>
 
                   {needsUpgradeEssays ? (
-                    <UpgradePrompt feature="essays" />
+                    <UpgradePrompt feature="essays" opportunityId={opportunityId} />
                   ) : (() => {
                     const prompts = opportunity.essayPrompts ?? [];
 
@@ -702,9 +768,9 @@ export default function ApplicationCoachingPage() {
                             const promptDrafts = [...(draftsByPrompt[key] ?? [])].reverse();
 
                             return (
-                              <article key={key} className="card card-pad space-y-4">
+                              <article key={key} className="rounded-3xl bg-white p-6 sm:p-9 space-y-4">
                                 <div>
-                                  <h3 className="text-sm font-semibold text-forest">{prompt.label}</h3>
+                                  <h3 className="text-sm font-semibold text-plum">{prompt.label}</h3>
                                   <p className="mt-2 text-sm leading-relaxed text-ink">{prompt.question}</p>
                                   {prompt.guidance && <p className="mt-1.5 text-sm italic text-slate">{prompt.guidance}</p>}
                                 </div>
@@ -741,7 +807,7 @@ export default function ApplicationCoachingPage() {
                                 </div>
 
                                 <div>
-                                  <button type="button" disabled={submitting || !content.trim()} aria-busy={submitting} onClick={() => handleSubmitEssay(key, content)} className="btn-primary">
+                                  <button type="button" disabled={submitting || !content.trim()} aria-busy={submitting} onClick={() => handleSubmitEssay(key, content)} className="btn-brand rounded-xl">
                                     {submitting ? "Reviewing" : "Submit for review"}
                                   </button>
                                   {submitting && <div className="mt-3"><ProgressBar label="Reviewing your draft" /></div>}
@@ -787,7 +853,7 @@ export default function ApplicationCoachingPage() {
                         <p className="max-w-prose text-ink-soft">
                           Paste a draft and get specific, actionable feedback against this opportunity&apos;s requirements and your CV.
                         </p>
-                        <div className="card card-pad">
+                        <div className="rounded-3xl bg-white p-6 sm:p-9">
                           <label htmlFor="essay-general" className="label">Your draft</label>
                           <textarea
                             id="essay-general"
@@ -799,7 +865,7 @@ export default function ApplicationCoachingPage() {
                             className="textarea leading-relaxed"
                           />
                           {content.length > 0 && <p className="help text-right">{charCount.toLocaleString()} characters · {wordCount} words</p>}
-                          <button type="button" disabled={submitting || !content.trim()} aria-busy={submitting} onClick={() => handleSubmitEssay(undefined, content)} className="btn-primary mt-3">
+                          <button type="button" disabled={submitting || !content.trim()} aria-busy={submitting} onClick={() => handleSubmitEssay(undefined, content)} className="btn-brand rounded-xl mt-3">
                             {submitting ? "Reviewing your draft" : "Submit for review"}
                           </button>
                           {submitting && <div className="mt-3"><ProgressBar label="Reviewing your draft" /></div>}
@@ -808,9 +874,9 @@ export default function ApplicationCoachingPage() {
                         {genericDrafts.length > 0 && (
                           <div className="space-y-5">
                             {genericDrafts.map((draft) => (
-                              <article key={draft._id} className="card card-pad">
+                              <article key={draft._id} className="rounded-3xl bg-white p-6 sm:p-9">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
-                                  <h3 className="min-w-0 break-words font-display text-lg text-ink">{draft.title}</h3>
+                                  <h3 className="min-w-0 break-words font-hero text-lg font-bold text-ink">{draft.title}</h3>
                                   <span className="badge">Version {draft.version}</span>
                                 </div>
                                 {draft.feedback && (
@@ -836,10 +902,10 @@ export default function ApplicationCoachingPage() {
               {/* Documents */}
               {showDocumentSection && requiredDocs.length > 0 && (
                 <section id="documents" className="scroll-mt-8" aria-labelledby="documents-heading">
-                  <h2 id="documents-heading" className="h2">Required documents</h2>
+                  <h2 id="documents-heading" className="font-hero text-2xl font-bold text-ink sm:text-3xl">Required documents</h2>
 
                   {needsUpgradeDocs ? (
-                    <UpgradePrompt feature="application_documents" />
+                    <UpgradePrompt feature="application_documents" opportunityId={opportunityId} />
                   ) : (
                     <ul className="mt-4 space-y-5">
                       {requiredDocs.map((doc) => {
@@ -849,7 +915,7 @@ export default function ApplicationCoachingPage() {
                         const isSuggesting = suggestingDocId === uploadedDoc?._id;
 
                         return (
-                          <li key={doc.docId} className="card card-pad space-y-4">
+                          <li key={doc.docId} className="rounded-3xl bg-white p-6 sm:p-9 space-y-4">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -898,7 +964,7 @@ export default function ApplicationCoachingPage() {
                                   </button>
                                 </div>
                                 <p className="text-sm italic leading-relaxed text-slate">{uploadedDoc.suggestion.styleNotes}</p>
-                                <div className="rounded-lg bg-surface p-4">
+                                <div className="rounded-2xl bg-lilac p-4">
                                   <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{uploadedDoc.suggestion.content}</p>
                                 </div>
                                 <button type="button" disabled={isSuggesting} aria-busy={isSuggesting} onClick={() => handleSuggestDocument(uploadedDoc._id)} className="btn-ghost btn-sm">
@@ -916,7 +982,7 @@ export default function ApplicationCoachingPage() {
                                 onChange={(f) => setDocFilesByDocId((prev) => ({ ...prev, [doc.docId]: f }))}
                               />
                               <div className="flex flex-wrap items-center gap-3">
-                                <button type="button" disabled={isUploading || !stagedFile} aria-busy={isUploading} onClick={() => handleUploadDocument(doc.docId)} className="btn-primary btn-sm">
+                                <button type="button" disabled={isUploading || !stagedFile} aria-busy={isUploading} onClick={() => handleUploadDocument(doc.docId)} className="btn-brand btn-sm rounded-xl">
                                   {isUploading ? "Uploading" : uploadedDoc ? "Replace and re-review" : "Upload and review"}
                                 </button>
                                 <span className="text-sm text-slate">PDF only, up to 8 MB</span>
@@ -934,9 +1000,9 @@ export default function ApplicationCoachingPage() {
               {/* Reference letters */}
               {opportunity.referenceLetterConfig && (
                 <section id="letters" className="scroll-mt-8" aria-labelledby="letters-heading">
-                  <h2 id="letters-heading" className="h2">Reference letters</h2>
+                  <h2 id="letters-heading" className="font-hero text-2xl font-bold text-ink sm:text-3xl">Reference letters</h2>
 
-                  <div className="card card-pad mt-4 space-y-4">
+                  <div className="rounded-3xl bg-white p-6 sm:p-9 mt-4 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <p className="text-sm font-semibold text-ink">
                         {opportunity.referenceLetterConfig.count} letter{opportunity.referenceLetterConfig.count !== 1 ? "s" : ""} required
@@ -959,7 +1025,7 @@ export default function ApplicationCoachingPage() {
                         <ol className="space-y-2">
                           {opportunity.referenceLetterConfig.questions.map((q, i) => (
                             <li key={i} className="flex gap-2 text-sm text-ink-soft">
-                              <span className="shrink-0 font-semibold text-forest">{i + 1}.</span>
+                              <span className="shrink-0 font-semibold text-plum">{i + 1}.</span>
                               <span>
                                 {q.text}
                                 {q.optional && <span className="ml-1 text-slate"> (optional)</span>}
@@ -972,9 +1038,9 @@ export default function ApplicationCoachingPage() {
                   </div>
 
                   {needsUpgradeRefLetters ? (
-                    <UpgradePrompt feature="reference_letters" />
+                    <UpgradePrompt feature="reference_letters" opportunityId={opportunityId} />
                   ) : (
-                    <form onSubmit={handleUploadLetter} className="card card-pad mt-5 space-y-4">
+                    <form onSubmit={handleUploadLetter} className="rounded-3xl bg-white p-6 sm:p-9 mt-5 space-y-4">
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                           <label htmlFor="rl-type" className="label">Letter type</label>
@@ -995,7 +1061,7 @@ export default function ApplicationCoachingPage() {
                         <p className="help">PDF only, up to 8 MB</p>
                       </div>
                       <div>
-                        <button type="submit" disabled={uploadingLetter || !letterFile} aria-busy={uploadingLetter} className="btn-primary">
+                        <button type="submit" disabled={uploadingLetter || !letterFile} aria-busy={uploadingLetter} className="btn-brand rounded-xl">
                           {uploadingLetter ? "Uploading and reviewing" : "Upload and review"}
                         </button>
                         {uploadingLetter && <div className="mt-3"><ProgressBar label="Uploading and reviewing" /></div>}
@@ -1006,13 +1072,13 @@ export default function ApplicationCoachingPage() {
                   {(application?.referenceLetters ?? []).length > 0 && (
                     <ul className="mt-8 space-y-6">
                       {[...(application!.referenceLetters)].reverse().map((letter) => (
-                        <li key={letter._id} className="card card-pad">
+                        <li key={letter._id} className="rounded-3xl bg-white p-6 sm:p-9">
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <p className="text-sm font-semibold text-slate">
                                 {letter.letterType === "work" ? "Work reference" : letter.letterType === "academic" ? "Academic reference" : "Reference letter"}
                               </p>
-                              <p className="mt-0.5 break-all font-display text-base text-ink">{letter.originalFileName}</p>
+                              <p className="mt-0.5 break-all font-hero text-base font-bold text-ink">{letter.originalFileName}</p>
                               {letter.refereeOrganization && <p className="mt-0.5 text-sm text-slate">{letter.refereeOrganization}</p>}
                             </div>
                             <p className="shrink-0 text-sm text-slate">{new Date(letter.uploadedAt).toLocaleDateString()}</p>
@@ -1052,7 +1118,7 @@ export default function ApplicationCoachingPage() {
                               <Alert variant="info">
                                 This is a briefing for your referee: guidance on what to write, not text to copy. Share it with them and ask them to write the letter in their own words.
                               </Alert>
-                              <div className="rounded-lg bg-surface p-4">
+                              <div className="rounded-2xl bg-lilac p-4">
                                 <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{letter.suggestedRewrite.content}</p>
                               </div>
                               <button type="button" disabled={rewritingLetterId === letter._id} aria-busy={rewritingLetterId === letter._id} onClick={() => handleRewriteLetter(letter._id)} className="btn-ghost btn-sm">
@@ -1070,8 +1136,17 @@ export default function ApplicationCoachingPage() {
           )}
 
           {error && !needsCv && !needsUpgradeCoaching && !needsUpgradeEssays && !needsUpgradeRefLetters && (
-            <Alert variant="danger">{error}</Alert>
+            <Alert variant="danger">
+              {error}
+              {/plan|allowance|Plus|Max/.test(error) && (
+                <>
+                  {" "}
+                  <Link href={`/billing?for=${opportunityId}`} className="font-semibold underline">Go to Plan and billing</Link>
+                </>
+              )}
+            </Alert>
           )}
+        </div>
         </div>
       </div>
     </div>
