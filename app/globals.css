@@ -57,6 +57,14 @@
   [tabindex]:focus-visible {
     @apply outline outline-2 outline-offset-2 outline-forest;
   }
+
+  /* A <summary> styled as a row: no browser disclosure triangle (Safari needs the -webkit rule). */
+  summary.summary-plain {
+    list-style: none;
+  }
+  summary.summary-plain::-webkit-details-marker {
+    display: none;
+  }
 }
 
 @layer components {

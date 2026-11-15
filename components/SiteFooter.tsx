@@ -9,9 +9,13 @@ const LINKS = [
   { href: "/pricing", label: "Pricing" },
   // The way in for scholarship winners from anywhere, including before ScolarNav, who want to coach.
   { href: "/coaches/become", label: "Coach on ScolarNav" },
-  { href: "/terms", label: "Terms" },
-  { href: "/privacy", label: "Privacy" },
   { href: CONTACT_HREF, label: "Contact" },
+];
+
+/** Shown on their own row with the copyright line. */
+const LEGAL_LINKS = [
+  { href: "/privacy", label: "Privacy policy" },
+  { href: "/terms", label: "Terms and conditions" },
 ];
 
 /**
@@ -64,9 +68,25 @@ export default function SiteFooter({ flush = false }: { flush?: boolean }) {
             </ul>
           </nav>
 
-          <p className="mt-6 text-xs font-semibold text-white/80">
-            © {year} ScolarNav. Always check details with the official source before you apply.
-          </p>
+          <div className="mt-6 flex flex-col gap-2 border-t border-white/15 pt-6 md:flex-row md:items-center md:justify-between md:gap-6">
+            <p className="text-xs font-semibold text-white/80">
+              © {year} ScolarNav. Always check details with the official source before you apply.
+            </p>
+            <nav aria-label="Legal">
+              <ul className="flex flex-wrap gap-x-6">
+                {LEGAL_LINKS.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      className="inline-flex min-h-touch items-center text-sm text-white/85 underline-offset-2 transition-colors hover:text-white hover:underline focus-visible:outline-white"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
         </div>
     </footer>
   );

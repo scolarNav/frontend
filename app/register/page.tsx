@@ -208,6 +208,11 @@ function RegisterContent() {
         <button type="submit" disabled={submitting || (turnstileEnabled && !captchaToken)} aria-busy={submitting} className={s.submit}>
           {submitting ? "Signing up..." : "Sign up"}
         </button>
+        <p className="text-center text-sm text-white/75">
+          By signing up, you agree to our{" "}
+          <Link href="/terms" className={s.link}>Terms and conditions</Link> and{" "}
+          <Link href="/privacy" className={s.link}>Privacy policy</Link>.
+        </p>
       </form>
 
       <p className="mt-6 text-center text-sm text-white/75">

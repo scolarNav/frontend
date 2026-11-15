@@ -114,10 +114,12 @@ export default function ConditionalShell({ children }: { children: React.ReactNo
         {children}
       </main>
       {/* Flush footer where the page ends on its own full-bleed band: the home graduates image, the plum coach
-          forms, and the lilac opportunity detail page. */}
+          forms, and the lilac opportunity detail and legal pages. */}
       <SiteFooter
         flush={
           pathname === "/" ||
+          pathname === "/terms" ||
+          pathname === "/privacy" ||
           pathname === "/coaches/apply" ||
           /^\/coaches\/[^/]+\/book$/.test(pathname ?? "") ||
           /^\/opportunities\/[^/]+$/.test(pathname ?? "")
