@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/privacy",
 });
 
-const LAST_UPDATED = "10 November 2026";
+const LAST_UPDATED = "2 December 2026";
 
 const PROCESSORS = [
   { name: "Anthropic", purpose: "AI coaching and content generation", link: "https://www.anthropic.com/privacy" },
@@ -68,6 +68,15 @@ const SECTIONS: LegalSection[] = [
           We collect standard server logs including IP address, browser type, and pages visited, for security monitoring and
           debugging. These are not linked to your personal profile.
         </p>
+        <h3 className={legalSubheading}>Visit statistics</h3>
+        <p>
+          To learn which pages help students, we count visits on our own server. For each page you open we record the page
+          address, the site that sent you there (for example a search engine), the country code described under Cookies, your
+          type of device, browser and operating system, and how long the page was open. We do not store your IP address or set
+          a cookie for this. Visits on the same day are grouped by a code made from your IP address, your browser and a random
+          value that is replaced every day and then deleted, so the code cannot be traced back to you or linked across days.
+          These statistics are never linked to your account, are not shared with anyone, and are deleted after 13 months.
+        </p>
       </>
     ),
   },
@@ -98,7 +107,7 @@ const SECTIONS: LegalSection[] = [
         <p>We process your data on the following legal bases:</p>
         <ul className={legalList}>
           <li><strong className="text-ink">Contract:</strong> processing necessary to deliver the services you signed up for.</li>
-          <li><strong className="text-ink">Legitimate interests:</strong> security, fraud prevention, and improving the platform.</li>
+          <li><strong className="text-ink">Legitimate interests:</strong> security, fraud prevention, anonymous visit statistics, and improving the platform.</li>
           <li><strong className="text-ink">Consent:</strong> marketing emails; you can withdraw consent at any time.</li>
           <li><strong className="text-ink">Legal obligation:</strong> where we are required to retain data by law.</li>
         </ul>
@@ -218,7 +227,8 @@ const SECTIONS: LegalSection[] = [
           Google&apos;s own cookie and privacy policy.
         </p>
         <p>
-          We do not use advertising cookies, tracking pixels, or third-party analytics cookies. You can withdraw or change your
+          We do not use advertising cookies, tracking pixels, or third-party analytics. Our visit statistics (see Technical
+          data) use no cookies or local storage. You can withdraw or change your
           cookie consent at any time by clearing your browser&apos;s localStorage for this site.
         </p>
       </>

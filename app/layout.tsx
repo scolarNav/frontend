@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import ConditionalShell from "@/components/ConditionalShell";
 import CookieBanner from "@/components/CookieBanner";
+import Analytics from "@/components/Analytics";
 import { IS_PRODUCTION_SITE, SITE_URL, siteConfig } from "@/lib/site";
 
 const display = Fraunces({
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <ConditionalShell>{children}</ConditionalShell>
           <CookieBanner />
+          <Analytics />
         </Providers>
       </body>
     </html>
