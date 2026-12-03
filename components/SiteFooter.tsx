@@ -7,6 +7,7 @@ const CONTACT_HREF = `mailto:${siteConfig.supportEmail}`;
 const LINKS = [
   { href: "/discover", label: "Discover" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/tools/work-experience-calculator", label: "Work experience calculator" },
   // The way in for scholarship winners from anywhere, including before ScolarNav, who want to coach.
   { href: "/coaches/become", label: "Coach on ScolarNav" },
   { href: CONTACT_HREF, label: "Contact" },
