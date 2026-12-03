@@ -263,6 +263,10 @@ export interface CoachingOutput {
   /** "you" when written to the student in the second person; older coaching has none. */
   voice?: string;
   cvParsedAt?: string;
+  /** One entry per chosen university programme (Dec 2026). */
+  programmeStrategy?: { program?: string; school?: string; fit: string; angle: string; check: string }[];
+  /** The programmes this coaching was written for. Absent on coaching from before Dec 2026. */
+  targets?: { program?: string; school?: string }[];
 }
 
 export interface RecommendationMatch {

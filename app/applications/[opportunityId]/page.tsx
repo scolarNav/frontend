@@ -11,7 +11,8 @@ import ScholarshipRoadmap from "@/components/ScholarshipRoadmap";
 import { canUseScholarship } from "@/lib/plan";
 import { Alert, ErrorState } from "@/components/ui/States";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronLeft, Copy, ExternalLink, FileText, PenLine, Plus, RotateCcw, Sparkles, Target, UserRoundCheck, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, Copy, ExternalLink, FileText, GraduationCap, PenLine, Plus, RotateCcw, Sparkles, Target, UserRoundCheck, X } from "lucide-react";
+import { cleanProgrammes, programmeLabel, programmesChanged } from "@/lib/programmes";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { Spinner, ProgressBar } from "@/components/ui/Spinner";
 import { ReviewBlock } from "@/components/ui/ReviewBlock";
@@ -379,10 +380,19 @@ export default function ApplicationCoachingPage() {
     !!(opportunity as any)?.updatedAt &&
     new Date((opportunity as any).updatedAt) > new Date(coaching.generatedAt);
 
-  const isStale = isCvStale || isOpportunityStale;
-  const staleMessage = isOpportunityStale
-    ? "The scholarship's requirements or details were updated after this coaching was generated, so some guidance may be outdated."
-    : "Your CV was updated after this coaching was generated, so the analysis may no longer reflect your current profile.";
+  const savedProgrammes = cleanProgrammes(application?.targetApplications);
+  const isProgrammesStale = programmesChanged(coaching, savedProgrammes);
+
+  const isStale = isCvStale || isOpportunityStale || isProgrammesStale;
+  const staleMessage = isProgrammesStale
+    ? savedProgrammes.length
+      ? `Your target programmes changed after this coaching was written, so it does not cover all of them yet: ${savedProgrammes.map(programmeLabel).join("; ")}.`
+      : "You removed your target programmes after this coaching was written, so it still refers to programmes you are no longer applying to."
+    : isOpportunityStale
+      ? "The scholarship's requirements or details were updated after this coaching was generated, so some guidance may be outdated."
+      : "Your CV was updated after this coaching was generated, so the analysis may no longer reflect your current profile.";
+  const staleAction = isProgrammesStale ? "Update coaching for my programmes" : "Regenerate with updated details";
+  const writtenFor = coaching?.targets ? cleanProgrammes(coaching.targets) : null;
 
   const filledTargets = targets.filter((t) => t.program || t.school);
 
@@ -520,7 +530,11 @@ export default function ApplicationCoachingPage() {
                     <button type="submit" disabled={savingTarget} aria-busy={savingTarget} className="btn-brand rounded-xl">
                       {savingTarget ? "Saving" : "Save targets"}
                     </button>
-                    {targetSaved && <span className="text-sm font-medium text-ok" role="status">Saved. Regenerate coaching to apply.</span>}
+                    {targetSaved && (
+                      <span className="text-sm font-medium text-ok" role="status">
+                        {coaching ? "Saved. Update your coaching below to cover these programmes." : "Saved. Your coaching will cover these programmes."}
+                      </span>
+                    )}
                     <span className="ml-auto text-sm text-slate">{targets.length} of 4</span>
                   </div>
                 </form>
@@ -538,8 +552,12 @@ export default function ApplicationCoachingPage() {
                   <h2 id="build-heading" className="mt-5 font-hero text-2xl font-bold sm:text-3xl">Build your strategy</h2>
                   <p className="mt-3 max-w-prose leading-relaxed text-white/80">
                     We weigh your CV against this opportunity&apos;s actual requirements and write you a strategy for it.
-                    {filledTargets.length > 0 && (
-                      <span className="font-semibold text-brand"> Your {filledTargets.length} target programme{filledTargets.length > 1 ? "s" : ""} will be factored in.</span>
+                    {savedProgrammes.length > 0 ? (
+                      <span className="font-semibold text-brand"> It will cover your {savedProgrammes.length} target programme{savedProgrammes.length > 1 ? "s" : ""}.</span>
+                    ) : filledTargets.length > 0 ? (
+                      <span className="font-semibold text-brand"> Save your target programmes first so the coaching covers them.</span>
+                    ) : (
+                      <span> If this scholarship asks you to choose university programmes, as Chevening and the Swedish Institute do, add them above first so the coaching covers each one.</span>
                     )}
                   </p>
                   <ul className="mt-5 flex flex-wrap gap-2">
@@ -587,8 +605,8 @@ export default function ApplicationCoachingPage() {
                 {isStale && (
                   <Alert variant="warn">
                     <p>{staleMessage}</p>
-                    <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className="mt-2 font-semibold underline disabled:opacity-60">
-                      Regenerate with updated details
+                    <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className="mt-2 min-h-touch font-semibold underline disabled:opacity-60">
+                      {staleAction}
                     </button>
                   </Alert>
                 )}
@@ -598,10 +616,12 @@ export default function ApplicationCoachingPage() {
                     <div>
                       <h2 id="strategy-heading" className={H2}>Your strategy</h2>
                       <p className="mt-1 text-sm text-slate">Generated {new Date(coaching.generatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</p>
-                      {(application?.targetApplications?.length ?? 0) > 0 && (
-                        <p className="text-sm text-slate">
-                          Targets: {application!.targetApplications.map((t) => [t.program, t.school].filter(Boolean).join(" at ")).join(", ")}
-                        </p>
+                      {/* The programmes the coaching was actually written for, not whatever is saved now. */}
+                      {writtenFor && writtenFor.length > 0 && (
+                        <p className="text-sm text-slate">Written for: {writtenFor.map(programmeLabel).join("; ")}</p>
+                      )}
+                      {writtenFor && writtenFor.length === 0 && savedProgrammes.length === 0 && (
+                        <p className="text-sm text-slate">Written without target programmes.</p>
                       )}
                     </div>
                     <button type="button" onClick={() => handleStreamCoaching(true)} disabled={generating} className={OUTLINE}>
@@ -665,6 +685,44 @@ export default function ApplicationCoachingPage() {
                         <p className="mt-4 max-w-prose whitespace-pre-line leading-relaxed text-ink-soft">{text}</p>
                       </div>
                     ))}
+
+                  {(coaching.programmeStrategy?.length ?? 0) > 0 && (
+                    <div className={CARD}>
+                      <h3 className={`flex items-center gap-3 ${H3}`}>
+                        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lilac text-plum">
+                          <GraduationCap size={19} />
+                        </span>
+                        Your programme choices
+                      </h3>
+                      <ol className="mt-5 divide-y divide-rule">
+                        {coaching.programmeStrategy!.map((p, i) => (
+                          <li key={i} className="py-5 first:pt-0 last:pb-0">
+                            <p className="flex gap-3 font-semibold text-ink">
+                              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-plum text-xs font-bold text-white">{i + 1}</span>
+                              <span className="min-w-0 break-words">
+                                {p.program || "Programme"}
+                                {p.school && <span className="font-normal text-slate"> at {p.school}</span>}
+                              </span>
+                            </p>
+                            <dl className="mt-3 grid gap-4 pl-10 md:grid-cols-3">
+                              {[
+                                { label: "How you fit", text: p.fit },
+                                { label: "How to argue for it", text: p.angle },
+                                { label: "Check before applying", text: p.check },
+                              ]
+                                .filter((x) => x.text)
+                                .map((x) => (
+                                  <div key={x.label}>
+                                    <dt className="text-sm font-semibold text-ink">{x.label}</dt>
+                                    <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{x.text}</dd>
+                                  </div>
+                                ))}
+                            </dl>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
 
                   {coaching.weaknesses.length > 0 && (
                     <div className={CARD}>
