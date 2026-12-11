@@ -8,7 +8,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/privacy",
 });
 
-const LAST_UPDATED = "2 December 2026";
+const LAST_UPDATED = "11 December 2026";
 
 const PROCESSORS = [
   { name: "Anthropic", purpose: "AI coaching and content generation", link: "https://www.anthropic.com/privacy" },
@@ -71,8 +71,10 @@ const SECTIONS: LegalSection[] = [
         <h3 className={legalSubheading}>Visit statistics</h3>
         <p>
           To learn which pages help students, we count visits on our own server. For each page you open we record the page
-          address, the site that sent you there (for example a search engine), the country code described under Cookies, your
-          type of device, browser and operating system, and how long the page was open. We do not store your IP address or set
+          address, the site that sent you there (for example a search engine), the country code described under Cookies, the
+          approximate city and state or region you are browsing from (as estimated by our hosting provider from your internet
+          address, and often only roughly right), your type of device, browser and operating system, and how long the page
+          was open. We do not store your IP address or set
           a cookie for this. Visits on the same day are grouped by a code made from your IP address, your browser and a random
           value that is replaced every day and then deleted, so the code cannot be traced back to you or linked across days.
           These statistics are never linked to your account, are not shared with anyone, and are deleted after 13 months.

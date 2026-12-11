@@ -7,6 +7,7 @@ import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { COUNTRIES, paymentGateway } from "@/lib/countries";
+import { NIGERIAN_STATES, isNigeria } from "@/lib/states";
 import { User, UserProfile } from "@/lib/types";
 import PhotoUpload from "@/components/PhotoUpload";
 import { Alert } from "@/components/ui/States";
@@ -81,6 +82,7 @@ export default function ProfilePage() {
   // Personal details
   const [fullName, setFullName] = useState("");
   const [country, setCountry] = useState("");
+  const [state, setState] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -124,6 +126,7 @@ export default function ProfilePage() {
     if (!user) return;
     setFullName(user.fullName);
     setCountry(user.country || "");
+    setState(user.state || "");
 
     const p = user.profile;
     if (p) {
@@ -162,7 +165,7 @@ export default function ProfilePage() {
     setSavingProfile(true);
     setProfileMsg(null);
     try {
-      await api.patch<{ user: User }>("/auth/profile", { fullName, country });
+      await api.patch<{ user: User }>("/auth/profile", { fullName, country, state: state.trim() });
       await refreshUser();
       setProfileMsg({ type: "ok", text: "Saved." });
     } catch (err) {
@@ -362,7 +365,16 @@ export default function ProfilePage() {
           </div>
           <div>
             <label htmlFor="p-country" className="label">Home country</label>
-            <select id="p-country" required value={country} onChange={(e) => setCountry(e.target.value)} className="input">
+            <select
+              id="p-country"
+              required
+              value={country}
+              onChange={(e) => {
+                setCountry(e.target.value);
+                setState("");
+              }}
+              className="input"
+            >
               <option value="">Select your country</option>
               {COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code}>{c.name}</option>
@@ -374,6 +386,33 @@ export default function ProfilePage() {
               </p>
             )}
           </div>
+          {country && (
+            <div>
+              {isNigeria(country) ? (
+                <>
+                  <label htmlFor="p-state" className="label">State</label>
+                  <select id="p-state" required autoComplete="address-level1" value={state} onChange={(e) => setState(e.target.value)} className="input">
+                    <option value="">Select your state</option>
+                    {NIGERIAN_STATES.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <>
+                  <label htmlFor="p-state" className="label">
+                    State, province or region <span className="font-normal text-slate">(optional)</span>
+                  </label>
+                  <input id="p-state" autoComplete="address-level1" maxLength={60} value={state} onChange={(e) => setState(e.target.value)} className="input" />
+                </>
+              )}
+              {user.stateSource === "cv" && state === user.state ? (
+                <p className="help">We filled this in from the location on your CV. Change it if it&apos;s wrong.</p>
+              ) : (
+                <p className="help">Used to show scholarships for where you live, including state-government awards.</p>
+              )}
+            </div>
+          )}
           {profileMsg && msgBox(profileMsg)}
           <button type="submit" disabled={savingProfile} aria-busy={savingProfile} className="btn-brand min-w-40 rounded-xl">
             {savingProfile ? "Saving" : "Save details"}

@@ -9,7 +9,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string, turnstileToken?: string | null) => Promise<User>;
-  register: (fullName: string, email: string, password: string, country?: string, referralCode?: string, turnstileToken?: string | null) => Promise<User>;
+  register: (fullName: string, email: string, password: string, country?: string, referralCode?: string, turnstileToken?: string | null, state?: string) => Promise<User>;
   googleLogin: (credential: string, referralCode?: string) => Promise<{ isNew?: boolean; user: User }>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -49,8 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user;
   }
 
-  async function register(fullName: string, email: string, password: string, country?: string, referralCode?: string, turnstileToken?: string | null): Promise<User> {
-    const body: Record<string, string | string[]> = { fullName, email, password, ...(country && { country }) };
+  async function register(fullName: string, email: string, password: string, country?: string, referralCode?: string, turnstileToken?: string | null, state?: string): Promise<User> {
+    const body: Record<string, string | string[]> = { fullName, email, password, ...(country && { country }), ...(state && { state }) };
     if (referralCode) body.referralCode = referralCode;
     if (turnstileToken) body.turnstileToken = turnstileToken;
     const data = await api.post<{ token: string; user: User }>("/auth/register", body, { auth: false });

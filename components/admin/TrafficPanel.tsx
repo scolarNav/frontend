@@ -21,6 +21,14 @@ interface Row {
   key: string;
   visitors: number;
 }
+interface CityRow {
+  country: string;
+  /** "" when the location lookup gave no city. */
+  city: string;
+  /** ISO 3166-2 subdivision code, "" when unknown. */
+  region: string;
+  visitors: number;
+}
 interface Traffic {
   days: number;
   trackingSince: string | null;
@@ -32,6 +40,8 @@ interface Traffic {
   sources: Row[];
   campaigns: { campaign: string; source?: string; medium?: string; visitors: number }[];
   countries: Row[];
+  /** Optional so the panel still works against a backend that predates city tracking. */
+  cities?: CityRow[];
   devices: Row[];
   browsers: Row[];
   oses: Row[];
@@ -48,6 +58,8 @@ interface Business {
   revenueByWeek: { _id: string; currency: string; total: number; count: number }[];
   bookingsByWeek: { _id: string; count: number; completed: number }[];
   planBreakdown: { _id: string; count: number; complimentary: number }[];
+  /** All time: accounts plus waitlist entries, one per email. Optional for backends that predate it. */
+  signupStates?: { country: string; state: string; accounts: number; waiting: number }[];
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -121,12 +133,18 @@ function BarList({
   label = (k) => k,
   valueLabel = "Visitors",
   empty = "Nothing yet in this period.",
+  action,
+  footer,
 }: {
   title: string;
   rows: { key: string; value: number; note?: string }[];
   label?: (k: string) => string;
   valueLabel?: string;
   empty?: string;
+  /** A control shown under the title, such as a filter. */
+  action?: React.ReactNode;
+  /** Shown under the list. */
+  footer?: React.ReactNode;
 }) {
   const max = Math.max(...rows.map((r) => r.value), 1);
   const id = useId();
@@ -136,6 +154,7 @@ function BarList({
         <h3 id={id} className="font-hero text-base font-bold text-ink">{title}</h3>
         <span className="text-xs font-semibold text-slate">{valueLabel}</span>
       </div>
+      {action && <div className="mb-3">{action}</div>}
       {rows.length === 0 ? (
         <p className="text-sm text-slate">{empty}</p>
       ) : (
@@ -152,7 +171,132 @@ function BarList({
           ))}
         </ul>
       )}
+      {footer}
     </section>
+  );
+}
+
+/** Nigerian states by ISO 3166-2 code, the region code Vercel sends ("RI" = Rivers). */
+const NG_STATES: Record<string, string> = {
+  AB: "Abia", AD: "Adamawa", AK: "Akwa Ibom", AN: "Anambra", BA: "Bauchi", BY: "Bayelsa", BE: "Benue", BO: "Borno",
+  CR: "Cross River", DE: "Delta", EB: "Ebonyi", ED: "Edo", EK: "Ekiti", EN: "Enugu", FC: "Federal Capital Territory",
+  GO: "Gombe", IM: "Imo", JI: "Jigawa", KD: "Kaduna", KN: "Kano", KT: "Katsina", KE: "Kebbi", KO: "Kogi", KW: "Kwara",
+  LA: "Lagos", NA: "Nasarawa", NI: "Niger", OG: "Ogun", ON: "Ondo", OS: "Osun", OY: "Oyo", PL: "Plateau", RI: "Rivers",
+  SO: "Sokoto", TA: "Taraba", YO: "Yobe", ZA: "Zamfara",
+};
+
+/** "Port Harcourt, Rivers" (state named for Nigeria only), with the country added when the list mixes countries. */
+function placeName(c: CityRow, withCountry: boolean) {
+  const state = c.country === "NG" ? NG_STATES[c.region] : undefined;
+  const parts = [c.city, state && state !== c.city ? state : null, withCountry ? countryName(c.country) : null];
+  return parts.filter(Boolean).join(", ");
+}
+
+const CITIES_SHOWN = 15;
+
+/** Cities visitors came from, for all countries or one. Visits with no known city are counted in a note. */
+function CitiesCard({ cities }: { cities: CityRow[] }) {
+  const selectId = useId();
+  const [country, setCountry] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  // Countries that have at least one known city, most visitors first.
+  const countries = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const c of cities) if (c.city && c.country) totals.set(c.country, (totals.get(c.country) ?? 0) + c.visitors);
+    return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([code]) => code);
+  }, [cities]);
+  const active = country && countries.includes(country) ? country : "";
+
+  const inScope = cities.filter((c) => !active || c.country === active);
+  const known = inScope.filter((c) => c.city).sort((a, b) => b.visitors - a.visitors);
+  const unknown = inScope.filter((c) => !c.city).reduce((t, c) => t + c.visitors, 0);
+  const rows = (showAll ? known : known.slice(0, CITIES_SHOWN)).map((c) => ({
+    key: `${c.country}|${c.region}|${c.city}`,
+    value: c.visitors,
+    name: placeName(c, !active),
+  }));
+  const names = new Map(rows.map((r) => [r.key, r.name]));
+
+  return (
+    <BarList
+      title="Cities"
+      rows={rows}
+      label={(k) => names.get(k) ?? k}
+      empty={active ? `No cities known yet for ${countryName(active)} in this period.` : "No cities known yet in this period."}
+      action={
+        countries.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor={selectId} className="text-sm text-slate">Country</label>
+            <select
+              id={selectId}
+              className="input w-auto"
+              value={active}
+              onChange={(e) => {
+                setCountry(e.target.value);
+                setShowAll(false);
+              }}
+            >
+              <option value="">All countries</option>
+              {countries.map((code) => (
+                <option key={code} value={code}>{countryName(code)}</option>
+              ))}
+            </select>
+          </div>
+        )
+      }
+      footer={
+        <div className="mt-3 space-y-2 text-sm text-slate">
+          {known.length > CITIES_SHOWN && (
+            <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-touch font-semibold text-plum underline">
+              {showAll ? `Show the top ${CITIES_SHOWN}` : `Show all ${num(known.length)} cities`}
+            </button>
+          )}
+          {unknown > 0 && (
+            <p>
+              {num(unknown)} {unknown === 1 ? "visitor" : "visitors"} with no city on record: visits before cities were tracked (11 December
+              2026), or ones the location lookup could not place.
+            </p>
+          )}
+          <p>
+            Cities come from the visitor&apos;s internet address, so they are approximate. Mobile networks often route through a hub city,
+            so some people outside Lagos may show as Lagos.
+          </p>
+        </div>
+      }
+    />
+  );
+}
+
+/**
+ * Where people who signed up live, by the state they gave (or that was read from their CV). Counts accounts and the
+ * waitlist together, since while the site is invite-only most sign-ups are turned away onto the waitlist.
+ */
+function SignupStatesCard({ rows }: { rows: NonNullable<Business["signupStates"]> }) {
+  const known = rows.filter((r) => r.state);
+  const missing = rows.filter((r) => !r.state).reduce((t, r) => t + r.accounts + r.waiting, 0);
+  const label = (r: (typeof rows)[number]) => (r.country === "NG" ? r.state : `${r.state}, ${countryName(r.country)}`);
+  return (
+    <BarList
+      title="Sign-ups by state, all time"
+      valueLabel="People"
+      rows={known.map((r) => ({
+        key: `${r.country}|${r.state}`,
+        value: r.accounts + r.waiting,
+        note: r.waiting ? `${num(r.waiting)} waiting` : undefined,
+      }))}
+      label={(k) => {
+        const r = known.find((x) => `${x.country}|${x.state}` === k);
+        return r ? label(r) : k;
+      }}
+      empty="No one has given a state yet. It is asked at sign-up and on the profile page."
+      footer={
+        <p className="mt-3 text-sm text-slate">
+          Accounts and waitlist sign-ups together, one per email. &quot;Waiting&quot; means turned away while the site is
+          invite-only.{missing > 0 && ` ${num(missing)} ${missing === 1 ? "person has" : "people have"} not given a state yet.`}
+        </p>
+      }
+    />
   );
 }
 
@@ -469,13 +613,19 @@ export default function TrafficPanel() {
               rows={data.sources.map((r) => ({ key: r.key, value: r.visitors }))}
             />
             <BarList title="First page of the visit" rows={data.entries.map((r) => ({ key: r.key, value: r.visitors }))} />
-            <BarList title="Countries" rows={data.countries.map((r) => ({ key: r.key, value: r.visitors }))} label={countryName} />
-            <BarList
-              title="Campaigns"
-              rows={data.campaigns.map((r) => ({ key: `${r.campaign}${r.source ? ` (${r.source}${r.medium ? `, ${r.medium}` : ""})` : ""}`, value: r.visitors }))}
-              empty="No campaign links used. Add ?utm_source=, ?utm_medium= and ?utm_campaign= to links you share to see them here."
-            />
           </div>
+
+          {/* Where visitors are */}
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <BarList title="Countries" rows={data.countries.map((r) => ({ key: r.key, value: r.visitors }))} label={countryName} />
+            <CitiesCard cities={data.cities ?? []} />
+          </div>
+
+          <BarList
+            title="Campaigns"
+            rows={data.campaigns.map((r) => ({ key: `${r.campaign}${r.source ? ` (${r.source}${r.medium ? `, ${r.medium}` : ""})` : ""}`, value: r.visitors }))}
+            empty="No campaign links used. Add ?utm_source=, ?utm_medium= and ?utm_campaign= to links you share to see them here."
+          />
 
           {/* Devices */}
           <div className="grid gap-4 lg:grid-cols-3">
@@ -519,6 +669,7 @@ export default function TrafficPanel() {
             {num(business.bookingsByWeek.reduce((t, w) => t + w.completed, 0))} completed.
           </p>
         )}
+        {business?.signupStates && <SignupStatesCard rows={business.signupStates} />}
       </section>
 
       {/* How this is counted */}

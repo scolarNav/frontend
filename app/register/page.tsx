@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth-context";
 import { ApiError, api, isEarlyAccessError } from "@/lib/api";
 import { EarlyAccessNotice, WaitlistConfirmation, useInviteOnly } from "@/components/EarlyAccess";
 import { COUNTRIES } from "@/lib/countries";
+import { NIGERIAN_STATES, isNigeria } from "@/lib/states";
 import { readGeoCountry } from "@/lib/geo";
 import { Alert } from "@/components/ui/States";
 
@@ -30,6 +31,9 @@ function RegisterContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [country, setCountry] = useState("");
+  // Nigeria: one of the 37 from a list (required). Elsewhere: optional free text.
+  const [state, setState] = useState("");
+  const nigeria = isNigeria(country);
   // Pre-select where the visitor is browsing from (set by middleware); they can still change it. Billing uses
   // this country, so a visitor in Nigeria lands on Paystack and naira prices.
   useEffect(() => {
@@ -61,11 +65,15 @@ function RegisterContent() {
       setError("Please select your country.");
       return;
     }
+    if (nigeria && !state) {
+      setError("Please select your state.");
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
       const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
-      await register(fullName, email, password, country, manualRef || undefined, captchaToken);
+      await register(fullName, email, password, country, manualRef || undefined, captchaToken, state.trim() || undefined);
       router.push(next || "/onboarding");
     } catch (err) {
       if (isEarlyAccessError(err)) { setWaitlisted(email); return; }
@@ -165,7 +173,10 @@ function RegisterContent() {
               required
               autoComplete="country"
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
+              onChange={(e) => {
+                setCountry(e.target.value);
+                setState("");
+              }}
               aria-describedby="reg-country-help"
               style={{ colorScheme: "dark" }}
               className={`${s.input} appearance-none pr-12 ${country ? "" : "text-white/45"}`}
@@ -179,6 +190,51 @@ function RegisterContent() {
           </div>
           <p id="reg-country-help" className={s.help}>Used to tailor payment options and local context.</p>
         </div>
+
+        {country && (
+          <div>
+            {nigeria ? (
+              <>
+                <label htmlFor="reg-state" className={s.label}>State</label>
+                <div className="relative">
+                  <select
+                    id="reg-state"
+                    required
+                    autoComplete="address-level1"
+                    value={state}
+                    onChange={(e) => setState(e.target.value)}
+                    aria-describedby="reg-state-help"
+                    style={{ colorScheme: "dark" }}
+                    className={`${s.input} appearance-none pr-12 ${state ? "" : "text-white/45"}`}
+                  >
+                    <option value="">Select your state</option>
+                    {NIGERIAN_STATES.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={20} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-white/70" aria-hidden="true" />
+                </div>
+              </>
+            ) : (
+              <>
+                <label htmlFor="reg-state" className={s.label}>
+                  State, province or region <span className="font-normal text-white/60">(optional)</span>
+                </label>
+                <input
+                  id="reg-state"
+                  type="text"
+                  autoComplete="address-level1"
+                  maxLength={60}
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  aria-describedby="reg-state-help"
+                  className={s.input}
+                />
+              </>
+            )}
+            <p id="reg-state-help" className={s.help}>Helps us show scholarships for where you live, including state-government awards.</p>
+          </div>
+        )}
 
         {!showRefInput ? (
           <button type="button" onClick={() => setShowRefInput(true)} className="min-h-touch text-left text-sm text-white/80 underline underline-offset-2 hover:text-white">

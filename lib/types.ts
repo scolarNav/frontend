@@ -124,6 +124,10 @@ export interface User {
   fullName: string;
   email: string;
   country: string;
+  /** Nigeria: one of the 36 states or "Federal Capital Territory". Elsewhere: a province or region, if given. */
+  state?: string;
+  /** "cv" when it was read from the CV's location line rather than chosen. */
+  stateSource?: "user" | "cv";
   photoUrl?: string;
   targetFields: string[];
   cvData?: CVData;

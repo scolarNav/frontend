@@ -38,6 +38,27 @@ function send(path: string, payload: Record<string, unknown>): Promise<Response 
   }).catch(() => null);
 }
 
+type Place = { city: string; region: string };
+const NO_PLACE: Place = { city: "", region: "" };
+let placeLookup: Promise<Place> | null = null;
+
+/**
+ * Approximate city and region from our own /api/geo (Vercel's IP lookup). Asked once per page load and kept only in
+ * memory. Each page view waits at most 1.5 s for it, so a slow lookup never costs the visit itself.
+ */
+function visitorPlace(): Promise<Place> {
+  if (!placeLookup) {
+    placeLookup = fetch("/api/geo", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : NO_PLACE))
+      .then((d: Partial<Place>) => ({
+        city: typeof d?.city === "string" ? d.city.slice(0, 80) : "",
+        region: typeof d?.region === "string" ? d.region.slice(0, 3) : "",
+      }))
+      .catch(() => NO_PLACE);
+  }
+  return Promise.race([placeLookup, new Promise<Place>((resolve) => setTimeout(() => resolve(NO_PLACE), 1500))]);
+}
+
 export default function Analytics() {
   const pathname = usePathname();
   const first = useRef(true);
@@ -74,7 +95,8 @@ export default function Analytics() {
     };
     first.current = false;
     const mine = current.current;
-    send("collect", hit)
+    visitorPlace()
+      .then((place) => send("collect", { ...hit, ci: place.city || undefined, rg: place.region || undefined }))
       .then((r) => (r && r.ok ? r.json() : null))
       .then((d: { id?: string | null } | null) => {
         if (d?.id && current.current === mine) mine.id = d.id;

@@ -32,6 +32,7 @@ interface WaitlistEntry {
   email: string;
   fullName?: string;
   country?: string;
+  state?: string;
   source: "register" | "google" | "login" | "existing_account" | "form";
   attempts: number;
   createdAt: string;
@@ -414,7 +415,7 @@ export default function AccessPanel() {
                         <td className="break-all">
                           <p className="font-semibold text-ink">{w.fullName || w.email}</p>
                           {w.fullName && <p className="text-slate">{w.email}</p>}
-                          {w.country && <p className="text-slate">{w.country}</p>}
+                          {(w.state || w.country) && <p className="text-slate">{[w.state, w.country].filter(Boolean).join(", ")}</p>}
                         </td>
                         <td className="text-slate">
                           {SOURCE_LABEL[w.source]}
